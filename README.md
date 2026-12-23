@@ -1,6 +1,6 @@
 # futbol-rag
 
-Estadísticas del Real Oviedo y del Real Madrid, con un chat que solo responderá con los datos del proyecto. **En construcción:** ya importa los resultados de Primera y Segunda y calcula la clasificación, las cifras en casa y fuera y la evolución de cada equipo. Faltan el diseño y el chat.
+Estadísticas del Real Oviedo y del Real Madrid, con un chat que solo responde con los datos del proyecto. **En construcción:** importa los resultados de Primera y Segunda, calcula la clasificación, las cifras en casa y fuera y la evolución de cada equipo, y contesta preguntas sobre ellas.
 
 Angular 22 · Spring Boot 4.2 (Java 25) · PostgreSQL 17 con pgvector · Docker
 
@@ -16,6 +16,26 @@ docker compose up --build
 - API: http://localhost:8090/api/clasificacion/segunda (contrato en [openapi.yaml](openapi.yaml))
 
 Los datos se importan solos unos segundos después de arrancar y luego cada 12 horas. Si una fuente falla, se conserva lo último y la web dice de cuándo es.
+
+## Chat
+
+Hace falta una clave gratuita de [NVIDIA](https://build.nvidia.com) en `.env` (`NVIDIA_API_KEY`). Sin ella todo lo demás funciona. Sus condiciones de prueba solo permiten usarlo en local.
+
+Cada pregunta son como mucho dos llamadas al modelo: en la primera elige una de seis consultas ya escritas (no escribe SQL) y en la segunda redacta **sin ver ninguna cifra**: recibe huecos con nombre, y las cifras las pone el servidor. Cada frase se comprueba antes de enseñarla; si lleva un número escrito por el modelo (con cifras, romanos o letras), no sale. Tampoco si compara por su cuenta, dice «en casa» o «fuera» con datos que no son de ahí o no dice de quién habla. `$env:CASOS='goles-casa,y-fuera'` evalúa solo esos. El chat solo atiende si la web se abre como `localhost`, `127.0.0.1` o `[::1]` (`CHAT_ANFITRIONES`).
+
+**Qué se envía a NVIDIA:** tu pregunta y hasta cuatro anteriores, qué consulta se usó, nombres de equipos, su orden en la tabla y palabras como «victoria» o «más puntos en casa». No se envían cifras, marcadores, fechas, goleadores ni alineaciones. No escribas datos personales.
+
+### Evaluación
+
+`eval/` tiene 22 preguntas y un modelo falso para probar el camino entero sin gastar cuota (no mide la calidad de un modelo de verdad). En PowerShell:
+
+```powershell
+$env:CHAT_URL='http://modelo-falso:9200/v1'; $env:NVIDIA_API_KEY='falsa'; $env:CHAT_MODELO='falso'; $env:CHAT_RESERVA='falso'
+docker compose up -d --build db api web modelo-falso
+docker compose run --rm eval
+Remove-Item Env:CHAT_URL, Env:NVIDIA_API_KEY, Env:CHAT_MODELO, Env:CHAT_RESERVA
+docker compose up -d api
+```
 
 ## Datos
 
