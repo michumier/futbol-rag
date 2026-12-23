@@ -5,6 +5,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.futbolrag.api.DetallePartido.Alineaciones;
+import com.futbolrag.api.DetallePartido.Cronologia;
+
 /** Lo que devuelve la API, tal como lo describe {@code openapi.yaml}. */
 public final class Respuestas {
 
@@ -33,7 +36,25 @@ public final class Respuestas {
 			Integer tirosPuerta, Integer faltas, Integer corners, Integer amarillas, Integer rojas) {
 	}
 
-	public record PartidoJugado(String resultado, Instant inicio, LadoPartido local, LadoPartido visitante) {
+	/** {@code jornada} es null si no la sabemos. */
+	public record PartidoJugado(Integer jornada, Instant inicio, LadoPartido local, LadoPartido visitante) {
+	}
+
+	public record ListaPartidos(String liga, String temporada, Datos datos, List<PartidoJugado> partidos) {
+	}
+
+	/** Por partido, con los que tienen el dato. */
+	public record Media(BigDecimal xg, BigDecimal tiros, BigDecimal tirosPuerta, BigDecimal corners) {
+	}
+
+	public record LadoFicha(LadoPartido cifras, Integer posicionAntes, int posicionDespues, Media media) {
+	}
+
+	public record Detalle(String fuente, Instant consultado, Cronologia cronologia, Alineaciones alineaciones) {
+	}
+
+	public record FichaPartido(String liga, String temporada, Integer jornada, Instant inicio, String estadio,
+			Datos datos, LadoFicha local, LadoFicha visitante, Detalle detalle) {
 	}
 
 	public record ProximoPartido(Instant inicio, Equipo local, Equipo visitante) {
@@ -44,8 +65,7 @@ public final class Respuestas {
 	}
 
 	public record FichaEquipo(Equipo equipo, String estadio, String liga, String temporada, Integer posicion,
-			Datos datos, Resumen total, Resumen casa, Resumen fuera, List<PartidoJugado> ultimosPartidos,
-			Calendario calendario) {
+			Datos datos, Resumen total, Resumen casa, Resumen fuera, Media media, Calendario calendario) {
 	}
 
 	public record PuntoEvolucion(LocalDate fecha, int posicion, int jugados, int puntos) {

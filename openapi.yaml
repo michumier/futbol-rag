@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: futbol-rag
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Contrato entre la API y la web. Las horas van en UTC; la web las muestra en hora de Madrid.
 
@@ -102,31 +102,7 @@ paths:
                     total: { jugados: 1, ganados: 1, empatados: 0, perdidos: 0, puntos: 3, golesFavor: 2, golesContra: 1, xgFavor: 1.5, xgContra: 0.8 }
                     casa: { jugados: 1, ganados: 1, empatados: 0, perdidos: 0, puntos: 3, golesFavor: 2, golesContra: 1, xgFavor: 1.5, xgContra: 0.8 }
                     fuera: { jugados: 0, ganados: 0, empatados: 0, perdidos: 0, puntos: 0, golesFavor: 0, golesContra: 0, xgFavor: 0, xgContra: 0 }
-                    ultimosPartidos:
-                      - resultado: V
-                        inicio: '2026-08-15T17:30:00Z'
-                        local:
-                          equipo: { id: ejemplo-a, nombre: Ejemplo A, escudo: null }
-                          goles: 2
-                          golesDescanso: 1
-                          xg: 1.5
-                          tiros: 10
-                          tirosPuerta: 5
-                          faltas: 12
-                          corners: 4
-                          amarillas: 2
-                          rojas: 0
-                        visitante:
-                          equipo: { id: ejemplo-b, nombre: Ejemplo B, escudo: null }
-                          goles: 1
-                          golesDescanso: 0
-                          xg: 0.8
-                          tiros: 8
-                          tirosPuerta: 3
-                          faltas: 14
-                          corners: 3
-                          amarillas: 3
-                          rojas: 0
+                    media: { xg: 1.5, tiros: 10, tirosPuerta: 5, corners: 4 }
                     calendario:
                       fuente: TheSportsDB
                       ultimaComprobacion: '2026-08-16T07:00:20Z'
@@ -171,6 +147,166 @@ paths:
         '404': { $ref: '#/components/responses/NoEncontrado' }
         '503': { $ref: '#/components/responses/SinBaseDeDatos' }
 
+  /api/equipos/{id}/partidos:
+    get:
+      operationId: partidosDeEquipo
+      summary: Partidos jugados de un equipo
+      description: |
+        Solo partidos con resultado, del más antiguo al más reciente.
+      parameters:
+        - $ref: '#/components/parameters/EquipoId'
+      responses:
+        '200':
+          description: Lista vacía si aún no se ha jugado ninguno
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListaPartidos' }
+              examples:
+                inventado:
+                  summary: EJEMPLO inventado, con un solo partido
+                  value:
+                    liga: segunda
+                    temporada: 2026-27
+                    datos: { fuente: football-data.co.uk, datosHasta: '2026-08-15', ultimaComprobacion: '2026-08-16T07:00:00Z', antiguo: false, aviso: null }
+                    partidos:
+                      - jornada: 1
+                        inicio: '2026-08-15T17:30:00Z'
+                        local: { equipo: { id: ejemplo-a, nombre: Ejemplo A, escudo: null }, goles: 2, golesDescanso: 1, xg: 1.5, tiros: 10, tirosPuerta: 5, faltas: 12, corners: 4, amarillas: 1, rojas: 0 }
+                        visitante: { equipo: { id: ejemplo-b, nombre: Ejemplo B, escudo: null }, goles: 1, golesDescanso: 0, xg: 0.8, tiros: 8, tirosPuerta: 3, faltas: 14, corners: 3, amarillas: 1, rojas: 0 }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '503': { $ref: '#/components/responses/SinBaseDeDatos' }
+
+  /api/clasificacion/{liga}/partidos:
+    get:
+      operationId: partidosDeLiga
+      summary: Partidos jugados de una liga
+      description: |
+        Solo partidos con resultado, del más antiguo al más reciente.
+      parameters:
+        - name: liga
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Liga' }
+      responses:
+        '200':
+          description: Lista vacía si aún no se ha jugado ninguno
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListaPartidos' }
+              examples:
+                inventado:
+                  summary: EJEMPLO inventado, con un solo partido
+                  value:
+                    liga: segunda
+                    temporada: 2026-27
+                    datos: { fuente: football-data.co.uk, datosHasta: '2026-08-15', ultimaComprobacion: '2026-08-16T07:00:00Z', antiguo: false, aviso: null }
+                    partidos:
+                      - jornada: 1
+                        inicio: '2026-08-15T17:30:00Z'
+                        local: { equipo: { id: ejemplo-a, nombre: Ejemplo A, escudo: null }, goles: 2, golesDescanso: 1, xg: 1.5, tiros: 10, tirosPuerta: 5, faltas: 12, corners: 4, amarillas: 1, rojas: 0 }
+                        visitante: { equipo: { id: ejemplo-b, nombre: Ejemplo B, escudo: null }, goles: 1, golesDescanso: 0, xg: 0.8, tiros: 8, tirosPuerta: 3, faltas: 14, corners: 3, amarillas: 1, rojas: 0 }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '503': { $ref: '#/components/responses/SinBaseDeDatos' }
+
+  /api/partidos/{local}/{visitante}:
+    get:
+      operationId: partido
+      summary: Ficha de un partido jugado
+      description: |
+        En una temporada de liga cada equipo recibe a otro una sola vez, así que local y visitante
+        bastan. Es neutral: da lo mismo de los dos equipos. 404 si no existe o aún no se ha jugado.
+      parameters:
+        - name: local
+          in: path
+          required: true
+          schema: { type: string }
+          example: ejemplo-a
+        - name: visitante
+          in: path
+          required: true
+          schema: { type: string }
+          example: ejemplo-b
+      responses:
+        '200':
+          description: Marcador y estadísticas siempre; goles y alineaciones, según su `estado`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FichaPartido' }
+              examples:
+                inventado:
+                  summary: EJEMPLO inventado. Alineaciones recortadas; las de verdad traen 11 titulares
+                  value:
+                    liga: segunda
+                    temporada: 2026-27
+                    jornada: 1
+                    inicio: '2026-08-15T17:30:00Z'
+                    estadio: null
+                    datos: { fuente: football-data.co.uk, datosHasta: '2026-08-15', ultimaComprobacion: '2026-08-16T07:00:00Z', antiguo: false, aviso: null }
+                    local:
+                      cifras: { equipo: { id: ejemplo-a, nombre: Ejemplo A, escudo: null }, goles: 2, golesDescanso: 1, xg: 1.5, tiros: 10, tirosPuerta: 5, faltas: 12, corners: 4, amarillas: 1, rojas: 0 }
+                      posicionAntes: null
+                      posicionDespues: 1
+                      media: { xg: 1.5, tiros: 10, tirosPuerta: 5, corners: 4 }
+                    visitante:
+                      cifras: { equipo: { id: ejemplo-b, nombre: Ejemplo B, escudo: null }, goles: 1, golesDescanso: 0, xg: 0.8, tiros: 8, tirosPuerta: 3, faltas: 14, corners: 3, amarillas: 1, rojas: 0 }
+                      posicionAntes: null
+                      posicionDespues: 2
+                      media: { xg: 0.8, tiros: 8, tirosPuerta: 3, corners: 3 }
+                    detalle:
+                      fuente: Highlightly
+                      consultado: '2026-08-16T07:01:00Z'
+                      cronologia:
+                        estado: disponible
+                        faltanTarjetas: false
+                        eventos:
+                          - { minuto: '23', lado: local, tipo: gol, jugador: { id: 1, nombre: Jugador Uno }, asistencia: { id: 2, nombre: Jugador Dos }, entra: null }
+                          - { minuto: 45+2, lado: visitante, tipo: amarilla, jugador: { id: null, nombre: Entrenador Be }, asistencia: null, entra: null }
+                          - { minuto: '46', lado: local, tipo: cambio, jugador: { id: 2, nombre: Jugador Dos }, asistencia: null, entra: { id: 3, nombre: Jugador Tres } }
+                          - { minuto: '60', lado: visitante, tipo: penalti, jugador: { id: 11, nombre: Jugador Once }, asistencia: null, entra: null }
+                          - { minuto: '71', lado: local, tipo: amarilla, jugador: { id: 1, nombre: Jugador Uno }, asistencia: null, entra: null }
+                          - { minuto: 90+1, lado: local, tipo: propia, jugador: { id: 12, nombre: Jugador Doce }, asistencia: null, entra: null }
+                      alineaciones:
+                        estado: disponible
+                        local:
+                          sistema: 4-4-2
+                          titulares:
+                            - [{ id: 4, nombre: Jugador Cuatro, dorsal: 1 }]
+                            - [{ id: 1, nombre: Jugador Uno, dorsal: 9 }, { id: 2, nombre: Jugador Dos, dorsal: 10 }]
+                          banquillo:
+                            - { id: 3, nombre: Jugador Tres, dorsal: 14 }
+                        visitante:
+                          sistema: null
+                          titulares:
+                            - [{ id: 13, nombre: Jugador Trece, dorsal: 1 }]
+                            - [{ id: 11, nombre: Jugador Once, dorsal: 9 }, { id: 12, nombre: Jugador Doce, dorsal: 5 }]
+                          banquillo: []
+                sinDetalle:
+                  summary: EJEMPLO inventado, sin goles ni alineaciones todavía
+                  value:
+                    liga: segunda
+                    temporada: 2026-27
+                    jornada: null
+                    inicio: '2026-08-15T17:30:00Z'
+                    estadio: null
+                    datos: { fuente: football-data.co.uk, datosHasta: '2026-08-15', ultimaComprobacion: '2026-08-16T07:00:00Z', antiguo: false, aviso: null }
+                    local:
+                      cifras: { equipo: { id: ejemplo-a, nombre: Ejemplo A, escudo: null }, goles: 2, golesDescanso: 1, xg: 1.5, tiros: 10, tirosPuerta: 5, faltas: 12, corners: 4, amarillas: 1, rojas: 0 }
+                      posicionAntes: null
+                      posicionDespues: 1
+                      media: { xg: 1.5, tiros: 10, tirosPuerta: 5, corners: 4 }
+                    visitante:
+                      cifras: { equipo: { id: ejemplo-b, nombre: Ejemplo B, escudo: null }, goles: 1, golesDescanso: 0, xg: 0.8, tiros: 8, tirosPuerta: 3, faltas: 14, corners: 3, amarillas: 1, rojas: 0 }
+                      posicionAntes: null
+                      posicionDespues: 2
+                      media: { xg: 0.8, tiros: 8, tirosPuerta: 3, corners: 3 }
+                    detalle:
+                      fuente: Highlightly
+                      consultado: null
+                      cronologia: { estado: pendiente, faltanTarjetas: false, eventos: [] }
+                      alineaciones: { estado: pendiente, local: null, visitante: null }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '503': { $ref: '#/components/responses/SinBaseDeDatos' }
+
 components:
   parameters:
     EquipoId:
@@ -183,7 +319,7 @@ components:
 
   responses:
     NoEncontrado:
-      description: No existe esa liga o ese equipo en la temporada configurada
+      description: No existe esa liga, equipo o partido en la temporada configurada, o el partido no se ha jugado
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
@@ -289,7 +425,7 @@ components:
 
     FichaEquipo:
       type: object
-      required: [equipo, estadio, liga, temporada, posicion, datos, total, casa, fuera, ultimosPartidos, calendario]
+      required: [equipo, estadio, liga, temporada, posicion, datos, total, casa, fuera, media, calendario]
       properties:
         equipo: { $ref: '#/components/schemas/Equipo' }
         estadio:
@@ -304,24 +440,189 @@ components:
         total: { $ref: '#/components/schemas/Resumen' }
         casa: { $ref: '#/components/schemas/Resumen' }
         fuera: { $ref: '#/components/schemas/Resumen' }
-        ultimosPartidos:
-          type: array
-          maxItems: 5
-          description: Con resultado, del más reciente al más antiguo
-          items: { $ref: '#/components/schemas/PartidoJugado' }
+        media: { $ref: '#/components/schemas/Media' }
         calendario: { $ref: '#/components/schemas/Calendario' }
+
+    Media:
+      type: object
+      description: |
+        Media por partido con todos los jugados de la temporada que tienen el dato (hasta 4
+        decimales); null si no lo tiene ninguno.
+      required: [xg, tiros, tirosPuerta, corners]
+      properties:
+        xg: { type: [number, 'null'] }
+        tiros: { type: [number, 'null'] }
+        tirosPuerta: { type: [number, 'null'] }
+        corners: { type: [number, 'null'] }
+
+    ListaPartidos:
+      type: object
+      required: [liga, temporada, datos, partidos]
+      properties:
+        liga: { $ref: '#/components/schemas/Liga' }
+        temporada: { type: string }
+        datos: { $ref: '#/components/schemas/Datos' }
+        partidos:
+          type: array
+          items: { $ref: '#/components/schemas/PartidoJugado' }
 
     PartidoJugado:
       type: object
-      required: [resultado, inicio, local, visitante]
+      required: [jornada, inicio, local, visitante]
       properties:
-        resultado:
-          type: string
-          enum: [V, E, D]
-          description: Victoria, empate o derrota del equipo consultado
+        jornada: { $ref: '#/components/schemas/Jornada' }
         inicio: { type: string, format: date-time }
         local: { $ref: '#/components/schemas/LadoPartido' }
         visitante: { $ref: '#/components/schemas/LadoPartido' }
+
+    Jornada:
+      type: [integer, 'null']
+      minimum: 1
+      description: La que da Highlightly; null si no se sabe. Nunca se deduce de la fecha
+
+    FichaPartido:
+      type: object
+      required: [liga, temporada, jornada, inicio, estadio, datos, local, visitante, detalle]
+      properties:
+        liga: { $ref: '#/components/schemas/Liga' }
+        temporada: { type: string }
+        jornada: { $ref: '#/components/schemas/Jornada' }
+        inicio: { type: string, format: date-time }
+        estadio:
+          type: [string, 'null']
+          description: El habitual del equipo local; null si no se tiene
+        datos: { $ref: '#/components/schemas/Datos' }
+        local: { $ref: '#/components/schemas/LadoFicha' }
+        visitante: { $ref: '#/components/schemas/LadoFicha' }
+        detalle: { $ref: '#/components/schemas/Detalle' }
+
+    LadoFicha:
+      type: object
+      required: [cifras, posicionAntes, posicionDespues, media]
+      properties:
+        cifras: { $ref: '#/components/schemas/LadoPartido' }
+        posicionAntes:
+          type: [integer, 'null']
+          description: En la tabla al acabar el día anterior; null si el equipo no había jugado
+        posicionDespues:
+          type: integer
+          description: En la tabla al acabar el día del partido (de Madrid)
+        media: { $ref: '#/components/schemas/Media' }
+
+    Detalle:
+      type: object
+      description: Goles, tarjetas, cambios y alineaciones. Otra fuente, que puede faltar sola
+      required: [fuente, consultado, cronologia, alineaciones]
+      properties:
+        fuente: { type: string, const: Highlightly }
+        consultado:
+          type: [string, 'null']
+          format: date-time
+          description: Última vez que se pidió este partido; null si nunca
+        cronologia: { $ref: '#/components/schemas/Cronologia' }
+        alineaciones: { $ref: '#/components/schemas/Alineaciones' }
+
+    EstadoDetalle:
+      type: string
+      enum: [disponible, pendiente, no-disponible]
+      description: |
+        `disponible`: completo y cuadra con el marcador. `pendiente`: aún no se tiene o no cuadra, y
+        se volverá a pedir. `no-disponible`: tras varios intentos, la fuente no lo da bien.
+
+    Cronologia:
+      type: object
+      required: [estado, faltanTarjetas, eventos]
+      properties:
+        estado: { $ref: '#/components/schemas/EstadoDetalle' }
+        faltanTarjetas:
+          type: boolean
+          description: |
+            La cronología trae menos tarjetas que las estadísticas, que son las buenas. Siempre false
+            si no está disponible.
+        eventos:
+          type: array
+          description: En orden; vacía si no está disponible
+          items: { $ref: '#/components/schemas/Evento' }
+
+    Evento:
+      type: object
+      required: [minuto, lado, tipo, jugador, asistencia, entra]
+      properties:
+        minuto:
+          type: string
+          pattern: '^\d+(\+\d+)?$'
+          description: Como «23» o «90+4»
+        lado:
+          type: string
+          enum: [local, visitante]
+          description: Equipo del evento; en un gol en propia puerta, el que se beneficia
+        tipo:
+          type: string
+          enum: [gol, penalti, propia, penalti-fallado, gol-anulado, amarilla, roja, cambio]
+          description: Suman al marcador `gol`, `penalti` y `propia`
+        jugador:
+          description: Quien marca, falla o ve la tarjeta (puede ser un entrenador); en un cambio, quien sale
+          $ref: '#/components/schemas/Persona'
+        asistencia:
+          description: Solo en `gol`, si se conoce
+          oneOf:
+            - $ref: '#/components/schemas/Persona'
+            - type: 'null'
+        entra:
+          description: Solo en `cambio`; null si la fuente no lo dice
+          oneOf:
+            - $ref: '#/components/schemas/Persona'
+            - type: 'null'
+
+    Persona:
+      type: object
+      required: [id, nombre]
+      properties:
+        id:
+          type: [integer, 'null']
+          description: El mismo en eventos y alineaciones; null si la fuente no lo da
+        nombre: { type: string }
+
+    Alineaciones:
+      type: object
+      required: [estado, local, visitante]
+      properties:
+        estado: { $ref: '#/components/schemas/EstadoDetalle' }
+        local:
+          description: null si no está disponible
+          oneOf:
+            - $ref: '#/components/schemas/Alineacion'
+            - type: 'null'
+        visitante:
+          description: null si no está disponible
+          oneOf:
+            - $ref: '#/components/schemas/Alineacion'
+            - type: 'null'
+
+    Alineacion:
+      type: object
+      required: [sistema, titulares, banquillo]
+      properties:
+        sistema:
+          type: [string, 'null']
+          description: Como «4-2-3-1»; null si la fuente no lo da
+        titulares:
+          type: array
+          description: Una lista por línea, de la portería a la delantera; once en total
+          items:
+            type: array
+            items: { $ref: '#/components/schemas/Jugador' }
+        banquillo:
+          type: array
+          items: { $ref: '#/components/schemas/Jugador' }
+
+    Jugador:
+      type: object
+      required: [id, nombre, dorsal]
+      properties:
+        id: { type: [integer, 'null'] }
+        nombre: { type: string }
+        dorsal: { type: [integer, 'null'] }
 
     LadoPartido:
       type: object

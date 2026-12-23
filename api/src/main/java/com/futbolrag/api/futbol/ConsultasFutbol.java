@@ -1,6 +1,7 @@
 package com.futbolrag.api.futbol;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -11,22 +12,30 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import com.futbolrag.api.Ajustes;
 import com.futbolrag.api.Cifras;
+import com.futbolrag.api.DetallePartido;
 import com.futbolrag.api.Importaciones;
 import com.futbolrag.api.Importaciones.Intento;
 import com.futbolrag.api.Liga;
 import com.futbolrag.api.futbol.Respuestas.Calendario;
 import com.futbolrag.api.futbol.Respuestas.Datos;
+import com.futbolrag.api.futbol.Respuestas.Detalle;
 import com.futbolrag.api.futbol.Respuestas.Equipo;
 import com.futbolrag.api.futbol.Respuestas.Evolucion;
 import com.futbolrag.api.futbol.Respuestas.FichaEquipo;
+import com.futbolrag.api.futbol.Respuestas.FichaPartido;
 import com.futbolrag.api.futbol.Respuestas.FilaClasificacion;
+import com.futbolrag.api.futbol.Respuestas.LadoFicha;
 import com.futbolrag.api.futbol.Respuestas.LadoPartido;
+import com.futbolrag.api.futbol.Respuestas.ListaPartidos;
+import com.futbolrag.api.futbol.Respuestas.Media;
 import com.futbolrag.api.futbol.Respuestas.PartidoJugado;
 import com.futbolrag.api.futbol.Respuestas.ProximoPartido;
 import com.futbolrag.api.futbol.Respuestas.PuntoEvolucion;
@@ -81,7 +90,7 @@ public class ConsultasFutbol {
 	}
 
 	public TablaLiga clasificacion(String idLiga) {
-		Liga liga = Liga.de(idLiga).orElseThrow(() -> new NoEncontrado("No existe la liga «" + idLiga + "»"));
+		Liga liga = liga(idLiga);
 		Map<String, Equipo> equipos = equipos(liga);
 		List<Partido> partidos = partidos(liga);
 		List<FilaClasificacion> filas = tabla(equipos, jugados(partidos)).stream()
@@ -99,23 +108,49 @@ public class ConsultasFutbol {
 		List<Partido> propios = jugados.stream().filter(p -> p.juega(id)).toList();
 
 		Integer posicion = jugados.isEmpty() ? null : fila(tabla(equipos, jugados), id).posicion();
-		String estadio = jdbc.sql("SELECT estadio FROM equipo WHERE id = :id")
-			.param("id", id)
-			.query((rs, n) -> Optional.ofNullable(rs.getString("estadio")))
-			.single()
-			.orElse(null);
-		List<PartidoJugado> ultimos = propios.stream()
-			.sorted(Comparator.comparing(Partido::inicio).reversed())
-			.limit(5)
-			.map(p -> new PartidoJugado(resultado(p, id), p.inicio(), lado(equipos.get(p.localId()), p.local()),
-					lado(equipos.get(p.visitanteId()), p.visitante())))
-			.toList();
 
-		return new FichaEquipo(equipos.get(id), estadio, liga.id(), ajustes.temporada(), posicion,
+		return new FichaEquipo(equipos.get(id), estadio(id), liga.id(), ajustes.temporada(), posicion,
 				datos(liga, partidos), resumen(propios, id),
 				resumen(propios.stream().filter(p -> p.localId().equals(id)).toList(), id),
-				resumen(propios.stream().filter(p -> p.visitanteId().equals(id)).toList(), id), ultimos,
+				resumen(propios.stream().filter(p -> p.visitanteId().equals(id)).toList(), id), media(propios, id),
 				calendario(partidos.stream().filter(p -> !p.jugado() && p.juega(id)).toList(), equipos));
+	}
+
+	public ListaPartidos partidosDeEquipo(String id) {
+		Liga liga = ligaDe(id);
+		return lista(liga, p -> p.juega(id));
+	}
+
+	public ListaPartidos partidosDeLiga(String idLiga) {
+		return lista(liga(idLiga), p -> true);
+	}
+
+	/** La ficha de un partido jugado, sin tomar partido por ninguno de los dos. */
+	public FichaPartido partido(String local, String visitante) {
+		Liga liga = ligaDe(local);
+		Map<String, Equipo> equipos = equipos(liga);
+		List<Partido> partidos = partidos(liga);
+		List<Partido> jugados = jugados(partidos);
+		Partido partido = jugados.stream()
+			.filter(p -> p.localId().equals(local) && p.visitanteId().equals(visitante))
+			.findFirst()
+			.orElseThrow(() -> new NoEncontrado("No hay partido jugado de «" + local + "» contra «" + visitante + "»"));
+
+		List<Partido> hastaAyer = jugados.stream().filter(p -> p.dia().isBefore(partido.dia())).toList();
+		var antes = tabla(equipos, hastaAyer);
+		var despues = tabla(equipos, jugados.stream().filter(p -> !p.dia().isAfter(partido.dia())).toList());
+		Function<String, LadoFicha> ladoFicha = id -> new LadoFicha(
+				lado(equipos.get(id), id.equals(local) ? partido.local() : partido.visitante()),
+				hastaAyer.stream().anyMatch(p -> p.juega(id)) ? fila(antes, id).posicion() : null,
+				fila(despues, id).posicion(), media(jugados.stream().filter(p -> p.juega(id)).toList(), id));
+
+		Guardado guardado = guardado(local, visitante);
+		DetallePartido detalle = DetallePartido.de(guardado.eventos(), guardado.alineacion(), highlightlyId(local),
+				highlightlyId(visitante), partido.local(), partido.visitante(), guardado.intentos());
+
+		return new FichaPartido(liga.id(), ajustes.temporada(), guardado.jornada(), partido.inicio(), estadio(local),
+				datos(liga, partidos), ladoFicha.apply(local), ladoFicha.apply(visitante),
+				new Detalle("Highlightly", guardado.ultimoIntento(), detalle.cronologia(), detalle.alineaciones()));
 	}
 
 	public Evolucion evolucion(String id) {
@@ -138,6 +173,95 @@ public class ConsultasFutbol {
 			}
 		}
 		return new Evolucion(equipos.get(id), liga.id(), ajustes.temporada(), datos(liga, partidos), puntos);
+	}
+
+	private static Liga liga(String id) {
+		return Liga.de(id).orElseThrow(() -> new NoEncontrado("No existe la liga «" + id + "»"));
+	}
+
+	private ListaPartidos lista(Liga liga, Predicate<Partido> cuales) {
+		Map<String, Equipo> equipos = equipos(liga);
+		List<Partido> partidos = partidos(liga);
+		Map<String, Integer> jornadas = jdbc.sql("""
+				SELECT local_id, visitante_id, jornada FROM partido_highlightly
+				WHERE temporada = :temporada AND liga = :liga
+				""")
+			.param("temporada", ajustes.temporada())
+			.param("liga", liga.id())
+			.query((rs, n) -> Map.entry(rs.getString("local_id") + "|" + rs.getString("visitante_id"),
+					rs.getInt("jornada")))
+			.list()
+			.stream()
+			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+		List<PartidoJugado> jugados = jugados(partidos).stream()
+			.filter(cuales)
+			.map(p -> new PartidoJugado(jornadas.get(p.localId() + "|" + p.visitanteId()), p.inicio(),
+					lado(equipos.get(p.localId()), p.local()), lado(equipos.get(p.visitanteId()), p.visitante())))
+			.toList();
+		return new ListaPartidos(liga.id(), ajustes.temporada(), datos(liga, partidos), jugados);
+	}
+
+	/** Lo guardado de Highlightly de un partido; todo vacío si aún no se sabe nada de él. */
+	private record Guardado(Integer jornada, String eventos, String alineacion, int intentos, Instant ultimoIntento) {
+	}
+
+	private Guardado guardado(String local, String visitante) {
+		return jdbc.sql("""
+				SELECT jornada, eventos::text AS eventos, alineacion::text AS alineacion, intentos, ultimo_intento
+				FROM partido_highlightly
+				WHERE temporada = :temporada AND local_id = :local AND visitante_id = :visitante
+				""")
+			.param("temporada", ajustes.temporada())
+			.param("local", local)
+			.param("visitante", visitante)
+			.query((rs, n) -> {
+				OffsetDateTime ultimo = rs.getObject("ultimo_intento", OffsetDateTime.class);
+				return new Guardado(rs.getInt("jornada"), rs.getString("eventos"), rs.getString("alineacion"),
+						rs.getInt("intentos"), ultimo == null ? null : ultimo.toInstant());
+			})
+			.optional()
+			.orElse(new Guardado(null, null, null, 0, null));
+	}
+
+	private long highlightlyId(String equipoId) {
+		return jdbc.sql("SELECT highlightly_id FROM equipo WHERE id = :id")
+			.param("id", equipoId)
+			.query(Long.class)
+			.single();
+	}
+
+	private String estadio(String equipoId) {
+		return jdbc.sql("SELECT estadio FROM equipo WHERE id = :id")
+			.param("id", equipoId)
+			.query((rs, n) -> Optional.ofNullable(rs.getString("estadio")))
+			.single()
+			.orElse(null);
+	}
+
+	private static Media media(List<Partido> partidos, String equipoId) {
+		List<Cifras> propias = partidos.stream()
+			.map(p -> p.localId().equals(equipoId) ? p.local() : p.visitante())
+			.toList();
+		return new Media(media(propias, Cifras::xg), media(propias, Cifras::tiros), media(propias, Cifras::tirosPuerta),
+				media(propias, Cifras::corners));
+	}
+
+	/** Con hasta 4 decimales; null si no lo tiene ningún partido. */
+	private static BigDecimal media(List<Cifras> partidos, Function<Cifras, Number> dato) {
+		List<BigDecimal> valores = partidos.stream()
+			.map(dato)
+			.filter(Objects::nonNull)
+			.map(valor -> new BigDecimal(valor.toString()))
+			.toList();
+		if (valores.isEmpty()) {
+			return null;
+		}
+		BigDecimal media = valores.stream()
+			.reduce(BigDecimal.ZERO, BigDecimal::add)
+			.divide(BigDecimal.valueOf(valores.size()), 4, RoundingMode.HALF_UP)
+			.stripTrailingZeros();
+		// Sin esto, un 10 saldría como 1E+1.
+		return media.scale() < 0 ? media.setScale(0) : media;
 	}
 
 	private Liga ligaDe(String equipoId) {
