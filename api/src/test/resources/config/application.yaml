@@ -5,3 +5,7 @@ futbol:
   football-data-url: http://127.0.0.1:9
   thesportsdb-url: http://127.0.0.1:9
   pausa-sportsdb: 0s
+  highlightly:
+    api-key: ""
+    url: http://127.0.0.1:9
+    pausa: 0s

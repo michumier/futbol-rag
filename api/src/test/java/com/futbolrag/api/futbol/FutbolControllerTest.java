@@ -31,4 +31,17 @@ class FutbolControllerTest {
 			.andExpect(jsonPath("$.detail").value("La base de datos no responde"));
 	}
 
+	@Test
+	void laFichaYLasListasTambienRespondenConUn503() throws Exception {
+		var caida = new DataAccessResourceFailureException("caída");
+		when(consultas.partido("a", "b")).thenThrow(caida);
+		when(consultas.partidosDeEquipo("a")).thenThrow(caida);
+		when(consultas.partidosDeLiga("primera")).thenThrow(caida);
+
+		for (String ruta : new String[] { "/api/partidos/a/b", "/api/equipos/a/partidos",
+				"/api/clasificacion/primera/partidos" }) {
+			mvc.perform(get(ruta)).andExpect(status().isServiceUnavailable());
+		}
+	}
+
 }

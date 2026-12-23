@@ -109,6 +109,9 @@ class ImportacionTest {
 		String base = "http://127.0.0.1:" + SERVIDOR.getAddress().getPort();
 		registro.add("futbol.football-data-url", () -> base + "/fd");
 		registro.add("futbol.thesportsdb-url", () -> base + "/tsdb");
+		// Una clave en blanco es como no tenerla: aquí no debe llegar ninguna petición.
+		registro.add("futbol.highlightly.url", () -> base + "/hl");
+		registro.add("futbol.highlightly.api-key", () -> "   ");
 	}
 
 	static final class RelojDePrueba extends Clock {
@@ -171,8 +174,11 @@ class ImportacionTest {
 	private void crearEquipo(String letra, String mayuscula, String liga, int i, int sportsDb) {
 		String id = "inv-%s%02d".formatted(letra, i);
 		String nombre = "Inventado %s%02d".formatted(mayuscula, i);
-		jdbc.sql("INSERT INTO equipo (id, nombre, nombre_fd, sportsdb_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
-			.params(id, nombre, nombre, sportsDb)
+		jdbc.sql("""
+				INSERT INTO equipo (id, nombre, nombre_fd, sportsdb_id, highlightly_id) VALUES (?, ?, ?, ?, ?)
+				ON CONFLICT DO NOTHING
+				""")
+			.params(id, nombre, nombre, sportsDb, sportsDb)
 			.update();
 		jdbc.sql("INSERT INTO equipo_temporada (temporada, liga, equipo_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
 			.params(TEMPORADA, liga, id)
@@ -438,12 +444,13 @@ class ImportacionTest {
 		assertThat(ficha.total().xgFavor()).isEqualByComparingTo("2.30");
 		assertThat(ficha.casa().jugados()).isEqualTo(1);
 		assertThat(ficha.fuera().empatados()).isEqualTo(1);
-		assertThat(ficha.ultimosPartidos()).extracting(u -> u.resultado()).containsExactly("E", "V");
+		assertThat(ficha.media().xg()).isEqualByComparingTo("1.15");
 
 		assertThatThrownBy(() -> consultas.equipo("inv-z")).isInstanceOf(NoEncontrado.class);
 		mvc.perform(get("/api/equipos/inv-p01"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.ultimosPartidos[1].local.tirosPuerta").value(5))
+			.andExpect(jsonPath("$.ultimosPartidos").doesNotExist())
+			.andExpect(jsonPath("$.media.tiros").value(9))
 			.andExpect(jsonPath("$.datos.datosHasta").value("2098-09-20"))
 			.andExpect(jsonPath("$.calendario.proximo").isEmpty());
 		mvc.perform(get("/api/equipos/inv-z"))
@@ -451,6 +458,18 @@ class ImportacionTest {
 			.andExpect(jsonPath("$.title").value("No encontrado"));
 		mvc.perform(get("/api/equipos/inv-z/evolucion")).andExpect(status().isNotFound());
 		mvc.perform(get("/api/clasificacion/tercera")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void sinClaveDeHighlightlyNoSePideNiSeAnotaNada() {
+		ok(SP1, csv(p("01/09/2098", 1, 2, 2, 1)));
+		importar();
+
+		assertThat(PEDIDAS).noneMatch(ruta -> ruta.startsWith("/hl"));
+		assertThat(jdbc.sql("SELECT count(*) FROM importacion WHERE temporada = ? AND fuente = 'highlightly'")
+			.params(TEMPORADA)
+			.query(Integer.class)
+			.single()).isZero();
 	}
 
 	@Test
