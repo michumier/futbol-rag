@@ -1,6 +1,6 @@
 # futbol-rag
 
-Estadísticas del Real Oviedo y del Real Madrid, con un chat que solo responderá con los datos del proyecto. **En construcción:** de momento está la base (web, API y base de datos conectadas).
+Estadísticas del Real Oviedo y del Real Madrid, con un chat que solo responderá con los datos del proyecto. **En construcción:** ya importa los resultados de Primera y Segunda y calcula la clasificación, las cifras en casa y fuera y la evolución de cada equipo. Faltan el diseño y el chat.
 
 Angular 22 · Spring Boot 4.2 (Java 25) · PostgreSQL 17 con pgvector · Docker
 
@@ -13,7 +13,16 @@ docker compose up --build
 ```
 
 - Web: http://localhost:4210
-- API: http://localhost:8090/api/estado
+- API: http://localhost:8090/api/clasificacion/segunda (contrato en [openapi.yaml](openapi.yaml))
+
+Los datos se importan solos unos segundos después de arrancar y luego cada 12 horas. Si una fuente falla, se conserva lo último y la web dice de cuándo es.
+
+## Datos
+
+- [football-data.co.uk](https://www.football-data.co.uk/): resultados y estadísticas de cada partido. Su autor los ofrece solo para uso particular, no comercial ni para entrenar modelos.
+- [TheSportsDB](https://www.thesportsdb.com/): escudos, estadios y próximos partidos.
+
+Este es un proyecto personal que se usa en local. **El repositorio no incluye datos de las fuentes**: los tests usan partidos inventados.
 
 ## Tests
 
