@@ -1,21 +1,44 @@
 <main>
   <h1>futbol-rag</h1>
-  <p>Estadísticas del Real Oviedo y del Real Madrid. En construcción.</p>
+  <p>Real Oviedo y Real Madrid. Página provisional para revisar las cifras. Horas de Madrid.</p>
 
-  <ul aria-live="polite">
+  <ul class="estado" aria-live="polite">
     <li>Web: funciona</li>
-    @if (estado.isLoading()) {
-      <li>API: comprobando…</li>
-    } @else if (estado.error()) {
+    @if (estado.fallo()) {
       <li class="fallo">API: no responde</li>
-    } @else if (estado.value(); as e) {
+    } @else if (estado.valor(); as e) {
       <li>API: funciona</li>
       @if (e.baseDatos) {
         <li>Base de datos: funciona (pgvector {{ e.pgvector }})</li>
       } @else {
         <li class="fallo">Base de datos: no responde</li>
       }
+    } @else {
+      <li>API: comprobando…</li>
     }
   </ul>
+
+  <div class="dos">
+    @for (e of equipos; track e.id) {
+      <section [attr.aria-labelledby]="'titulo-' + e.id">
+        <h2 [id]="'titulo-' + e.id">{{ e.nombre }}</h2>
+        <app-ficha [equipoId]="e.id" />
+        <app-evolucion [equipoId]="e.id" />
+      </section>
+    }
+  </div>
+
+  <div class="dos">
+    @for (e of equipos; track e.id) {
+      <section>
+        <app-tabla [liga]="e.liga" [destacado]="e.id" />
+      </section>
+    }
+  </div>
+
+  <footer>
+    Datos de <a href="https://www.football-data.co.uk/">football-data.co.uk</a> y
+    <a href="https://www.thesportsdb.com/">TheSportsDB</a>.
+  </footer>
 </main>
 <router-outlet />

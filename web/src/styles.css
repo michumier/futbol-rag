@@ -1,1 +1,100 @@
-/* You can add global styles to this file, and also import other style files */
+/* Estilos comunes de tablas y avisos. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #1a1a1a;
+  background: #fff;
+  overflow-wrap: break-word;
+}
+
+table {
+  width: 100%;
+  margin: 0.5rem 0 1rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+th,
+td {
+  padding: 0.2rem 0.35rem;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+  vertical-align: top;
+}
+
+tbody th {
+  font-weight: normal;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.liga .num {
+  white-space: nowrap;
+}
+
+abbr {
+  text-decoration: none;
+}
+
+img {
+  vertical-align: middle;
+  object-fit: contain;
+}
+
+.seguido {
+  background: #eef2f7;
+}
+
+.seguido th,
+.seguido td {
+  font-weight: 700;
+}
+
+.desliza {
+  overflow-x: auto;
+}
+
+details {
+  margin-bottom: 0.5rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.partido {
+  table-layout: fixed;
+}
+
+.origen {
+  color: #555;
+  font-size: 0.85rem;
+}
+
+.alerta {
+  padding: 0.25rem 0.5rem;
+  border-left: 4px solid #8a5a00;
+  background: #fff6e0;
+}
+
+.fallo {
+  color: #b00020;
+}
+
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
