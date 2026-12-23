@@ -23,6 +23,11 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       DB_PASSWORD: ${DB_PASSWORD:-futbol}
+      TEMPORADA: ${TEMPORADA:-2026-27}
+      IMPORTAR_ACTIVO: ${IMPORTAR_ACTIVO:-true}
+      IMPORTAR_CADA: ${IMPORTAR_CADA:-12h}
+      FOOTBALL_DATA_URL: ${FOOTBALL_DATA_URL:-https://www.football-data.co.uk}
+      THESPORTSDB_URL: ${THESPORTSDB_URL:-https://www.thesportsdb.com/api/v1/json/123}
     ports:
       - "127.0.0.1:8090:8080"
     depends_on:

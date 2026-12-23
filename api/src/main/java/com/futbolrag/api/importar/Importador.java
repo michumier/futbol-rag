@@ -1,0 +1,85 @@
+package com.futbolrag.api.importar;
+
+import java.time.Clock;
+import java.time.Duration;
+
+import com.futbolrag.api.Ajustes;
+import com.futbolrag.api.Importaciones;
+import com.futbolrag.api.Importaciones.Intento;
+import com.futbolrag.api.Importaciones.Resultado;
+import com.futbolrag.api.Liga;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/** Importa lo que toque: Primera, Segunda y TheSportsDB, cada una por su cuenta. */
+@Service
+public class Importador {
+
+	private static final Logger log = LoggerFactory.getLogger(Importador.class);
+
+	private static final Duration REINTENTO = Duration.ofHours(3);
+
+	private final Ajustes ajustes;
+
+	private final Importaciones importaciones;
+
+	private final ImportadorFootballData footballData;
+
+	private final ImportadorTheSportsDb sportsDb;
+
+	private final Clock reloj;
+
+	Importador(Ajustes ajustes, Importaciones importaciones, ImportadorFootballData footballData,
+			ImportadorTheSportsDb sportsDb, Clock reloj) {
+		this.ajustes = ajustes;
+		this.importaciones = importaciones;
+		this.footballData = footballData;
+		this.sportsDb = sportsDb;
+		this.reloj = reloj;
+	}
+
+	private interface Paso {
+
+		void ejecutar() throws InterruptedException;
+
+	}
+
+	public synchronized void importarLoQueToque() {
+		for (Liga liga : Liga.values()) {
+			siToca(Importaciones.FOOTBALL_DATA, liga.id(), () -> footballData.importar(liga));
+		}
+		siToca(Importaciones.THESPORTSDB, null, sportsDb::importar);
+	}
+
+	/** El fallo de una fuente, incluso al anotarlo, no para las demás. */
+	private void siToca(String fuente, String liga, Paso paso) {
+		if (Thread.currentThread().isInterrupted()) {
+			return;
+		}
+		try {
+			if (toca(fuente, liga)) {
+				paso.ejecutar();
+			}
+		}
+		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+		}
+		catch (RuntimeException ex) {
+			log.error("No se pudo importar {} {}", fuente, liga == null ? "" : liga, ex);
+		}
+	}
+
+	/** Sin intentos, siempre; tras uno bueno, cada {@code IMPORTAR_CADA}; tras uno malo, a las 3 h. */
+	boolean toca(String fuente, String liga) {
+		return importaciones.ultimo(fuente, ajustes.temporada(), liga).map(this::haPasadoLaEspera).orElse(true);
+	}
+
+	private boolean haPasadoLaEspera(Intento ultimo) {
+		Duration cada = ajustes.importar().cada();
+		Duration espera = ultimo.resultado() == Resultado.OK || cada.compareTo(REINTENTO) < 0 ? cada : REINTENTO;
+		return Duration.between(ultimo.terminada(), reloj.instant()).compareTo(espera) >= 0;
+	}
+
+}

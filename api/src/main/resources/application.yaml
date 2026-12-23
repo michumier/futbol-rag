@@ -12,3 +12,12 @@ management:
     web:
       exposure:
         include: health
+futbol:
+  temporada: ${TEMPORADA:2026-27}
+  seguidos: oviedo,real-madrid
+  importar:
+    activo: ${IMPORTAR_ACTIVO:true}
+    cada: ${IMPORTAR_CADA:12h}
+  football-data-url: ${FOOTBALL_DATA_URL:https://www.football-data.co.uk}
+  thesportsdb-url: ${THESPORTSDB_URL:https://www.thesportsdb.com/api/v1/json/123}
+  pausa-sportsdb: 3s # entre llamadas: con ráfagas responde 429
