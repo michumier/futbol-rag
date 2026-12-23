@@ -1,0 +1,40 @@
+name: futbol-rag
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: futbol
+      POSTGRES_USER: futbol
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-futbol}
+    ports:
+      - "127.0.0.1:5440:5432"
+    volumes:
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U futbol -d futbol"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: api
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_PASSWORD: ${DB_PASSWORD:-futbol}
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: web
+    ports:
+      - "127.0.0.1:4210:8080"
+    depends_on:
+      - api
+
+volumes:
+  datos:
