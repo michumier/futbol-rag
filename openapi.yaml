@@ -1,0 +1,401 @@
+openapi: 3.1.0
+info:
+  title: futbol-rag
+  version: 0.1.0
+  description: |
+    Contrato entre la API y la web. Las horas van en UTC; la web las muestra en hora de Madrid.
+
+    Las cifras de los ejemplos son INVENTADAS, con equipos inventados: los datos de la fuente no se
+    suben a este repositorio. Solo es real el próximo partido del esquema `ProximoPartido`.
+servers:
+  - url: http://localhost:8090
+
+paths:
+  /api/estado:
+    get:
+      operationId: estado
+      summary: Comprueba que la API y la base de datos funcionan
+      responses:
+        '200':
+          description: Siempre 200, también con la base de datos caída
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Estado' }
+
+  /api/clasificacion/{liga}:
+    get:
+      operationId: clasificacion
+      summary: Tabla calculada con los resultados guardados
+      description: |
+        Orden: puntos, diferencia de goles y goles a favor. No incluye sanciones ni el desempate
+        por enfrentamientos directos (ver `desempatePendiente`).
+      parameters:
+        - name: liga
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Liga' }
+      responses:
+        '200':
+          description: Todos los equipos de la liga, por posición
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Clasificacion' }
+              examples:
+                inventado:
+                  summary: EJEMPLO inventado, con dos equipos
+                  value:
+                    liga: segunda
+                    temporada: 2026-27
+                    datos:
+                      fuente: football-data.co.uk
+                      datosHasta: '2026-08-15'
+                      ultimaComprobacion: '2026-08-16T07:00:00Z'
+                      antiguo: false
+                      aviso: null
+                    equipos:
+                      - posicion: 1
+                        equipo: { id: ejemplo-a, nombre: Ejemplo A, escudo: null }
+                        jugados: 1
+                        puntos: 3
+                        golesFavor: 2
+                        golesContra: 1
+                        diferencia: 1
+                        desempatePendiente: false
+                      - posicion: 2
+                        equipo: { id: ejemplo-b, nombre: Ejemplo B, escudo: null }
+                        jugados: 1
+                        puntos: 0
+                        golesFavor: 1
+                        golesContra: 2
+                        diferencia: -1
+                        desempatePendiente: false
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '503': { $ref: '#/components/responses/SinBaseDeDatos' }
+
+  /api/equipos/{id}:
+    get:
+      operationId: equipo
+      summary: Cifras de un equipo en la temporada
+      parameters:
+        - $ref: '#/components/parameters/EquipoId'
+      responses:
+        '200':
+          description: Cifras calculadas con los partidos guardados
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FichaEquipo' }
+              examples:
+                inventado:
+                  summary: EJEMPLO inventado, con un solo partido jugado
+                  value:
+                    equipo: { id: ejemplo-a, nombre: Ejemplo A, escudo: null }
+                    estadio: null
+                    liga: segunda
+                    temporada: 2026-27
+                    posicion: 1
+                    datos:
+                      fuente: football-data.co.uk
+                      datosHasta: '2026-08-15'
+                      ultimaComprobacion: '2026-08-16T07:00:00Z'
+                      antiguo: false
+                      aviso: null
+                    total: { jugados: 1, ganados: 1, empatados: 0, perdidos: 0, puntos: 3, golesFavor: 2, golesContra: 1, xgFavor: 1.5, xgContra: 0.8 }
+                    casa: { jugados: 1, ganados: 1, empatados: 0, perdidos: 0, puntos: 3, golesFavor: 2, golesContra: 1, xgFavor: 1.5, xgContra: 0.8 }
+                    fuera: { jugados: 0, ganados: 0, empatados: 0, perdidos: 0, puntos: 0, golesFavor: 0, golesContra: 0, xgFavor: 0, xgContra: 0 }
+                    ultimosPartidos:
+                      - resultado: V
+                        inicio: '2026-08-15T17:30:00Z'
+                        local:
+                          equipo: { id: ejemplo-a, nombre: Ejemplo A, escudo: null }
+                          goles: 2
+                          golesDescanso: 1
+                          xg: 1.5
+                          tiros: 10
+                          tirosPuerta: 5
+                          faltas: 12
+                          corners: 4
+                          amarillas: 2
+                          rojas: 0
+                        visitante:
+                          equipo: { id: ejemplo-b, nombre: Ejemplo B, escudo: null }
+                          goles: 1
+                          golesDescanso: 0
+                          xg: 0.8
+                          tiros: 8
+                          tirosPuerta: 3
+                          faltas: 14
+                          corners: 3
+                          amarillas: 3
+                          rojas: 0
+                    calendario:
+                      fuente: TheSportsDB
+                      ultimaComprobacion: '2026-08-16T07:00:20Z'
+                      antiguo: false
+                      aviso: null
+                      proximo: null
+                      sinResultado: []
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '503': { $ref: '#/components/responses/SinBaseDeDatos' }
+
+  /api/equipos/{id}/evolucion:
+    get:
+      operationId: evolucion
+      summary: Posición del equipo por fecha
+      description: |
+        Un punto por cada día (de Madrid) con partidos en su liga, con la tabla al acabar ese día.
+        Empieza el día del primer partido del equipo. El último punto es la posición actual.
+        No son jornadas: la fuente no las da y hay partidos adelantados.
+      parameters:
+        - $ref: '#/components/parameters/EquipoId'
+      responses:
+        '200':
+          description: Puntos en orden de fecha; lista vacía si aún no ha jugado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evolucion' }
+              examples:
+                inventado:
+                  summary: EJEMPLO inventado
+                  value:
+                    equipo: { id: ejemplo-a, nombre: Ejemplo A, escudo: null }
+                    liga: segunda
+                    temporada: 2026-27
+                    datos:
+                      fuente: football-data.co.uk
+                      datosHasta: '2026-08-15'
+                      ultimaComprobacion: '2026-08-16T07:00:00Z'
+                      antiguo: false
+                      aviso: null
+                    puntos:
+                      - { fecha: '2026-08-15', posicion: 1, jugados: 1, puntos: 3 }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '503': { $ref: '#/components/responses/SinBaseDeDatos' }
+
+components:
+  parameters:
+    EquipoId:
+      name: id
+      in: path
+      required: true
+      description: Identificador del equipo, como `oviedo` o `real-madrid`
+      schema: { type: string }
+      example: oviedo
+
+  responses:
+    NoEncontrado:
+      description: No existe esa liga o ese equipo en la temporada configurada
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+          example: { title: No encontrado, status: 404, detail: No existe el equipo «ejemplo-z» }
+    SinBaseDeDatos:
+      description: La base de datos no responde
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+          example: { title: Datos no disponibles, status: 503, detail: La base de datos no responde }
+
+  schemas:
+    Estado:
+      type: object
+      required: [baseDatos, pgvector]
+      properties:
+        baseDatos: { type: boolean }
+        pgvector:
+          type: [string, 'null']
+          description: Versión instalada, o null si la base de datos no responde
+
+    Liga:
+      type: string
+      enum: [primera, segunda]
+
+    Equipo:
+      type: object
+      required: [id, nombre, escudo]
+      properties:
+        id: { type: string }
+        nombre: { type: string }
+        escudo:
+          type: [string, 'null']
+          format: uri
+          description: Enlace a la imagen en TheSportsDB; null si aún no se tiene
+
+    Datos:
+      type: object
+      description: De dónde salen los resultados y de cuándo son
+      required: [fuente, datosHasta, ultimaComprobacion, antiguo, aviso]
+      properties:
+        fuente: { type: string, const: football-data.co.uk }
+        datosHasta:
+          type: [string, 'null']
+          format: date
+          description: Día (de Madrid) del último partido con resultado de la liga; null si no hay ninguno
+        ultimaComprobacion:
+          type: [string, 'null']
+          format: date-time
+          description: Última importación correcta, aunque no trajera nada nuevo
+        antiguo:
+          type: boolean
+          description: No hay ninguna comprobación correcta o tiene más de 36 horas
+        aviso:
+          type: [string, 'null']
+          description: Texto para mostrar si el último intento falló
+
+    Clasificacion:
+      type: object
+      required: [liga, temporada, datos, equipos]
+      properties:
+        liga: { $ref: '#/components/schemas/Liga' }
+        temporada: { type: string, examples: [2026-27] }
+        datos: { $ref: '#/components/schemas/Datos' }
+        equipos:
+          type: array
+          items: { $ref: '#/components/schemas/FilaClasificacion' }
+
+    FilaClasificacion:
+      type: object
+      required: [posicion, equipo, jugados, puntos, golesFavor, golesContra, diferencia, desempatePendiente]
+      properties:
+        posicion: { type: integer, minimum: 1 }
+        equipo: { $ref: '#/components/schemas/Equipo' }
+        jugados: { type: integer }
+        puntos: { type: integer }
+        golesFavor: { type: integer }
+        golesContra: { type: integer }
+        diferencia: { type: integer }
+        desempatePendiente:
+          type: boolean
+          description: |
+            Empata a puntos con otro equipo y ya han jugado entre ellos los dos partidos: la tabla
+            oficial puede ordenarlos de otra forma.
+
+    Resumen:
+      type: object
+      required: [jugados, ganados, empatados, perdidos, puntos, golesFavor, golesContra, xgFavor, xgContra]
+      properties:
+        jugados: { type: integer }
+        ganados: { type: integer }
+        empatados: { type: integer }
+        perdidos: { type: integer }
+        puntos: { type: integer }
+        golesFavor: { type: integer }
+        golesContra: { type: integer }
+        xgFavor:
+          type: [number, 'null']
+          description: Suma de goles esperados; null si falta en algún partido
+        xgContra:
+          type: [number, 'null']
+          description: Suma de goles esperados en contra; null si falta en algún partido
+
+    FichaEquipo:
+      type: object
+      required: [equipo, estadio, liga, temporada, posicion, datos, total, casa, fuera, ultimosPartidos, calendario]
+      properties:
+        equipo: { $ref: '#/components/schemas/Equipo' }
+        estadio:
+          type: [string, 'null']
+          description: De momento solo lo tienen el Oviedo y el Real Madrid
+        liga: { $ref: '#/components/schemas/Liga' }
+        temporada: { type: string }
+        posicion:
+          type: [integer, 'null']
+          description: null si la liga aún no tiene resultados
+        datos: { $ref: '#/components/schemas/Datos' }
+        total: { $ref: '#/components/schemas/Resumen' }
+        casa: { $ref: '#/components/schemas/Resumen' }
+        fuera: { $ref: '#/components/schemas/Resumen' }
+        ultimosPartidos:
+          type: array
+          maxItems: 5
+          description: Con resultado, del más reciente al más antiguo
+          items: { $ref: '#/components/schemas/PartidoJugado' }
+        calendario: { $ref: '#/components/schemas/Calendario' }
+
+    PartidoJugado:
+      type: object
+      required: [resultado, inicio, local, visitante]
+      properties:
+        resultado:
+          type: string
+          enum: [V, E, D]
+          description: Victoria, empate o derrota del equipo consultado
+        inicio: { type: string, format: date-time }
+        local: { $ref: '#/components/schemas/LadoPartido' }
+        visitante: { $ref: '#/components/schemas/LadoPartido' }
+
+    LadoPartido:
+      type: object
+      description: Cifras de un equipo en el partido; null significa que la fuente no la da
+      required: [equipo, goles, golesDescanso, xg, tiros, tirosPuerta, faltas, corners, amarillas, rojas]
+      properties:
+        equipo: { $ref: '#/components/schemas/Equipo' }
+        goles: { type: integer }
+        golesDescanso: { type: [integer, 'null'] }
+        xg: { type: [number, 'null'] }
+        tiros: { type: [integer, 'null'] }
+        tirosPuerta: { type: [integer, 'null'] }
+        faltas: { type: [integer, 'null'] }
+        corners: { type: [integer, 'null'] }
+        amarillas: { type: [integer, 'null'] }
+        rojas: { type: [integer, 'null'] }
+
+    Calendario:
+      type: object
+      description: Va aparte de `datos` porque es otra fuente y puede fallar sola
+      required: [fuente, ultimaComprobacion, antiguo, aviso, proximo, sinResultado]
+      properties:
+        fuente: { type: string, const: TheSportsDB }
+        ultimaComprobacion: { type: [string, 'null'], format: date-time }
+        antiguo: { type: boolean }
+        aviso: { type: [string, 'null'] }
+        proximo:
+          description: Primer partido con hora futura; null si no se conoce
+          oneOf:
+            - $ref: '#/components/schemas/ProximoPartido'
+            - type: 'null'
+        sinResultado:
+          type: array
+          description: Partidos cuya hora ya pasó y siguen sin resultado (falta el dato o se aplazó)
+          items: { $ref: '#/components/schemas/ProximoPartido' }
+
+    ProximoPartido:
+      type: object
+      required: [inicio, local, visitante]
+      properties:
+        inicio: { type: string, format: date-time }
+        local: { $ref: '#/components/schemas/Equipo' }
+        visitante: { $ref: '#/components/schemas/Equipo' }
+      examples:
+        # Real: TheSportsDB, consultado el 23-dic-2026. Escudos omitidos.
+        - inicio: '2027-01-03T16:00:00Z'
+          local: { id: oviedo, nombre: Real Oviedo, escudo: null }
+          visitante: { id: castellon, nombre: Castellón, escudo: null }
+
+    Evolucion:
+      type: object
+      required: [equipo, liga, temporada, datos, puntos]
+      properties:
+        equipo: { $ref: '#/components/schemas/Equipo' }
+        liga: { $ref: '#/components/schemas/Liga' }
+        temporada: { type: string }
+        datos: { $ref: '#/components/schemas/Datos' }
+        puntos:
+          type: array
+          items: { $ref: '#/components/schemas/PuntoEvolucion' }
+
+    PuntoEvolucion:
+      type: object
+      required: [fecha, posicion, jugados, puntos]
+      properties:
+        fecha: { type: string, format: date }
+        posicion: { type: integer, minimum: 1 }
+        jugados: { type: integer }
+        puntos: { type: integer }
+
+    Problema:
+      type: object
+      required: [title, status, detail]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
