@@ -175,31 +175,34 @@
   <app-evolucion [evolucion]="evolucion" />
 </section>
 
-@if (ficha.valor(); as f) {
-  @let c = f.calendario;
-  <section class="b bloque">
-    <h2>Lo siguiente</h2>
-    @if (c.proximo; as p) {
-      <div class="prox">
-        <app-escudo [equipo]="p.local" [tam]="92" />
-        <b>{{ p.local.nombre }}<br />{{ p.visitante.nombre }}</b>
-        <app-escudo [equipo]="p.visitante" [tam]="92" />
-      </div>
-      <p>{{ diaSemana(p.inicio) }}, a las {{ hora(p.inicio) }}</p>
-    } @else {
-      <p>No se conoce el próximo partido de liga.</p>
+<section class="b fin">
+  <div>
+    @if (ficha.valor(); as f) {
+      @let c = f.calendario;
+      <h2>Lo siguiente</h2>
+      @if (c.proximo; as p) {
+        <div class="prox">
+          <app-escudo [equipo]="p.local" [tam]="92" />
+          <b>{{ p.local.nombre }}<br />{{ p.visitante.nombre }}</b>
+          <app-escudo [equipo]="p.visitante" [tam]="92" />
+        </div>
+        <p>{{ diaSemana(p.inicio) }}, a las {{ hora(p.inicio) }}</p>
+      } @else {
+        <p>No se conoce el próximo partido de liga.</p>
+      }
+      <app-origen [origen]="c" [sinActualizar]="!!ficha.fallo()" />
+      @if (c.sinResultado.length) {
+        <h3>Partidos sin resultado</h3>
+        <p>Su hora ya pasó: puede faltar el dato o haberse aplazado.</p>
+        <ul>
+          @for (p of c.sinResultado; track p.inicio + p.local.id) {
+            <li>{{ p.local.nombre }} – {{ p.visitante.nombre }} · {{ fechaHora(p.inicio) }}</li>
+          }
+        </ul>
+      }
     }
-    <app-origen [origen]="c" [sinActualizar]="!!ficha.fallo()" />
-    @if (c.sinResultado.length) {
-      <h3>Partidos sin resultado</h3>
-      <p>Su hora ya pasó: puede faltar el dato o haberse aplazado.</p>
-      <ul>
-        @for (p of c.sinResultado; track p.inicio + p.local.id) {
-          <li>{{ p.local.nombre }} – {{ p.visitante.nombre }} · {{ fechaHora(p.inicio) }}</li>
-        }
-      </ul>
-    }
-  </section>
-}
+  </div>
+  <app-chat [equipo]="equipoId()" />
+</section>
 
 <router-outlet />

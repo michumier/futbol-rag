@@ -190,3 +190,62 @@ export interface FichaPartido {
   visitante: LadoFicha;
   detalle: Detalle;
 }
+
+export interface EstadoApi {
+  baseDatos: boolean;
+  pgvector: string | null;
+  /** Hay clave del modelo puesta. */
+  chat: boolean;
+}
+
+export interface ChatLlamada {
+  herramienta:
+    | 'clasificacion'
+    | 'cifras_equipo'
+    | 'evolucion'
+    | 'partidos_equipo'
+    | 'ficha_partido'
+    | 'comparar';
+  parametros: Record<string, string>;
+}
+
+export interface ChatPeticion {
+  pregunta: string;
+  equipo: string | null;
+  historial: { pregunta: string; consultas: ChatLlamada[] }[];
+}
+
+export interface ChatOrigen {
+  fuente: 'football-data.co.uk' | 'TheSportsDB' | 'Highlightly';
+  datosHasta: string | null;
+  ultimaComprobacion: string | null;
+  antiguo: boolean;
+  aviso: string | null;
+}
+
+export interface ChatConsulta extends ChatLlamada {
+  titulo: string;
+  temporada: string;
+  abierta: boolean;
+  datos: { etiqueta: string; valor: string }[];
+  origenes: ChatOrigen[];
+  enlace: { texto: string; ruta: string };
+}
+
+export interface ChatFin {
+  resultado: 'respondida' | 'solo-datos' | 'cortada' | 'aclarar' | 'sin-datos';
+  opciones: string[];
+  modelo: string;
+}
+
+export interface ChatError {
+  codigo:
+    | 'sin-clave'
+    | 'clave-rechazada'
+    | 'cuota'
+    | 'tiempo'
+    | 'modelo-no-disponible'
+    | 'base-de-datos'
+    | 'interno';
+  mensaje: string;
+}

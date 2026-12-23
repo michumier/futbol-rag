@@ -1,5 +1,6 @@
 import { Component, computed } from '@angular/core';
 import { FichaEquipo } from './api';
+import { Chat } from './chat';
 import { Fallo } from './fallo';
 import { num } from './formato';
 import { Origen } from './origen';
@@ -21,7 +22,7 @@ const MEDIDAS: [string, Medida][] = [
 /** Oviedo y Madrid, por partido. */
 @Component({
   selector: 'app-comparador',
-  imports: [Fallo, Origen],
+  imports: [Chat, Fallo, Origen],
   template: `
     <section class="b bloque comp">
       <h1>Oviedo y Madrid, por partido</h1>
@@ -76,6 +77,9 @@ const MEDIDAS: [string, Medida][] = [
           }
         }
       }
+    </section>
+    <section class="b bloque">
+      <app-chat />
     </section>
   `,
 })

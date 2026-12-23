@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { Clasificacion, Evolucion, FichaEquipo, ListaPartidos, Resumen } from './api';
 import { Bufanda } from './bufanda';
 import { Campo } from './campo';
+import { Chat } from './chat';
 import { Contar } from './contar';
 import { CONTEXTO_FICHA, ContextoFicha } from './contexto-ficha';
 import { Escudo } from './escudo';
@@ -15,7 +16,7 @@ import { recursoVivo } from './recurso';
 
 @Component({
   selector: 'app-equipo',
-  imports: [Bufanda, Campo, Contar, Escudo, EvolucionEquipo, Fallo, Origen, RouterOutlet],
+  imports: [Bufanda, Campo, Chat, Contar, Escudo, EvolucionEquipo, Fallo, Origen, RouterOutlet],
   providers: [{ provide: CONTEXTO_FICHA, useExisting: forwardRef(() => PaginaEquipo) }],
   templateUrl: './equipo.html',
 })

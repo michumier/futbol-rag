@@ -7,12 +7,15 @@ import { App } from './app';
 import { routes } from './app.routes';
 import {
   clasificacion,
+  consulta,
   datos,
   detalleCompleto,
   equipo,
+  evento,
   evolucion,
   ficha,
   fichaPartido,
+  fin,
   lista,
   partido,
 } from './ejemplos';
@@ -28,6 +31,7 @@ const PARTIDOS = [
 ];
 
 const respuestas = (cambios: Respuestas = {}): Respuestas => ({
+  '/api/estado': { baseDatos: true, pgvector: '0.8', chat: true },
   '/api/equipos/oviedo': ficha(),
   '/api/equipos/real-madrid': ficha({
     equipo: equipo('real-madrid', 'Ejemplo Blanco'),
@@ -477,6 +481,45 @@ describe('App', () => {
     zona.dispatchEvent(new MouseEvent('pointerleave'));
     await contestar();
     expect(uno('.evl').textContent).toContain('22 ago 2026');
+  });
+
+  it('el chat está en las páginas de equipo, liga y comparador, con sus ejemplos', async () => {
+    const { router, uno, todos, contestar } = await abrir('/oviedo');
+    const ejemplos = () => todos('.sug button').map((b) => b.textContent);
+    expect(uno('.fin h2').textContent).toBe('Lo siguiente');
+    expect(ejemplos()).toContain('¿Cómo va comparado con el Madrid?');
+    expect(uno('.flota')).not.toBeNull();
+
+    await router.navigateByUrl('/real-madrid');
+    await contestar();
+    expect(ejemplos()).toContain('¿Cómo va comparado con el Oviedo?');
+
+    for (const url of ['/liga/segunda', '/comparador']) {
+      await router.navigateByUrl(url);
+      await contestar();
+      expect(ejemplos()).toContain('¿Cómo va el Oviedo comparado con el Madrid?');
+    }
+  });
+
+  it('el enlace del chat abre la ficha encima y al cerrarla se vuelve', async () => {
+    const enlace = { texto: 'Ver el partido', ruta: '/oviedo/partido/oviedo/ejemplo-b' };
+    const flujo = evento('fuentes', { consultas: [consulta({ enlace })] }) + fin();
+    vi.stubGlobal('fetch', async () => new Response(flujo));
+    try {
+      const { router, uno, pulsar, contestar } = await abrir('/oviedo');
+      await pulsar(uno('.sug button'));
+      await pulsar(uno('.el .ir'));
+      expect(router.url).toBe(enlace.ruta);
+      expect(TestBed.inject(Location).getState()).toMatchObject({ panel: true });
+      await pulsar(uno('dialog .x'));
+      expect(router.url).toBe('/oviedo');
+      // La conversación sigue ahí, y también en otra página.
+      await router.navigateByUrl('/comparador');
+      await contestar();
+      expect(uno('.yo').textContent).toContain('goles');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   describe('con el círculo de color animándose', () => {

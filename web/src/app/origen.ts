@@ -1,7 +1,14 @@
 import { Component, computed, input } from '@angular/core';
+import { ChatOrigen } from './api';
 import { comprobado, fecha } from './formato';
 
-/** Fuente, fechas y avisos de un bloque de datos (resultados o calendario). */
+const WEBS: Record<ChatOrigen['fuente'], string> = {
+  'football-data.co.uk': 'https://www.football-data.co.uk/',
+  TheSportsDB: 'https://www.thesportsdb.com/',
+  Highlightly: 'https://highlightly.net/',
+};
+
+/** Fuente, fechas y avisos de un bloque de datos (resultados, calendario o partido). */
 @Component({
   selector: 'app-origen',
   template: `
@@ -25,7 +32,7 @@ import { comprobado, fecha } from './formato';
 })
 export class Origen {
   readonly origen = input.required<{
-    fuente: 'football-data.co.uk' | 'TheSportsDB';
+    fuente: ChatOrigen['fuente'];
     datosHasta?: string | null;
     ultimaComprobacion: string | null;
     antiguo: boolean;
@@ -35,11 +42,7 @@ export class Origen {
   readonly sinActualizar = input(false);
 
   protected readonly fuente = computed(() => this.origen().fuente);
-  protected readonly enlace = computed(() =>
-    this.fuente() === 'TheSportsDB'
-      ? 'https://www.thesportsdb.com/'
-      : 'https://www.football-data.co.uk/',
-  );
+  protected readonly enlace = computed(() => WEBS[this.fuente()]);
   protected readonly datosHasta = computed(() => {
     const dia = this.origen().datosHasta;
     return dia ? fecha(dia) : null;

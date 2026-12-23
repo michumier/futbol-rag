@@ -1,5 +1,7 @@
 // Ejemplos INVENTADOS para los tests: no son datos de ninguna fuente.
 import {
+  ChatConsulta,
+  ChatFin,
   Clasificacion,
   Datos,
   Equipo,
@@ -188,3 +190,30 @@ export const clasificacion = (liga: Liga, cambios: Partial<Clasificacion> = {}):
   ],
   ...cambios,
 });
+
+export const consulta = (cambios: Partial<ChatConsulta> = {}): ChatConsulta => ({
+  herramienta: 'cifras_equipo',
+  parametros: { equipo: 'oviedo', ambito: 'casa' },
+  titulo: 'Ejemplo Azul · cifras en casa',
+  temporada: '2026-27',
+  abierta: false,
+  datos: [{ etiqueta: 'Goles a favor en casa', valor: '2 goles' }],
+  origenes: [
+    {
+      fuente: 'football-data.co.uk',
+      datosHasta: '2026-08-15',
+      ultimaComprobacion: '2026-08-16T07:00:00Z',
+      antiguo: false,
+      aviso: null,
+    },
+  ],
+  enlace: { texto: 'Página del Ejemplo Azul', ruta: '/oviedo' },
+  ...cambios,
+});
+
+/** Un evento tal como llega por el flujo. */
+export const evento = (nombre: string, datos: object): string =>
+  `event: ${nombre}\ndata: ${JSON.stringify(datos)}\n\n`;
+
+export const fin = (cambios: Partial<ChatFin> = {}): string =>
+  evento('fin', { resultado: 'respondida', opciones: [], modelo: 'ejemplo/modelo', ...cambios });

@@ -1,6 +1,7 @@
 import { Component, computed, forwardRef, inject, input, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Liga, ListaPartidos } from './api';
+import { Chat } from './chat';
 import { CONTEXTO_FICHA, ContextoFicha } from './contexto-ficha';
 import { Escudo } from './escudo';
 import { Fallo } from './fallo';
@@ -12,7 +13,7 @@ import { Tabla } from './tabla';
 
 @Component({
   selector: 'app-liga',
-  imports: [Escudo, Fallo, Origen, RouterLink, RouterOutlet, Tabla],
+  imports: [Chat, Escudo, Fallo, Origen, RouterLink, RouterOutlet, Tabla],
   providers: [{ provide: CONTEXTO_FICHA, useExisting: forwardRef(() => PaginaLiga) }],
   template: `
     <div class="b tit">
@@ -92,6 +93,9 @@ import { Tabla } from './tabla';
         }
       </section>
     </div>
+    <section class="b bloque">
+      <app-chat />
+    </section>
     <router-outlet />
   `,
 })

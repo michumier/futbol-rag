@@ -76,6 +76,23 @@ dialog[open]{animation:sube .5s cubic-bezier(.2,.9,.2,1)}@keyframes sube{from{tr
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}.bar{margin:0 0 16px}.bar span{display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px}.bar i{display:block;height:30px;background:var(--t);width:var(--w);transform-origin:left;animation:crece 1s cubic-bezier(.2,.8,.2,1) both;border-radius:0 4px 4px 0}.bar.x i{background:var(--ac)}@keyframes crece{from{transform:scaleX(0)}}h3{margin:0 0 16px;font-size:20px}
 .fin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(28px,6vw,90px);padding-block:clamp(40px,6vw,80px)}
 .prox{display:flex;align-items:center;gap:18px;margin:26px 0 14px}.prox img{width:92px;height:auto}.prox b{font-size:22px}
+.fin h2{margin-bottom:26px}
+
+/* el chat: el hilo y sus burbujas, de la maqueta */
+app-chat{display:block;scroll-margin-top:16px}.bloque>app-chat{max-width:760px}#preguntale{scroll-margin-top:16px}
+/* la altura deja sitio al cuadro y al aviso: hilo y formulario caben juntos en la pantalla */
+.hilo{min-height:min(190px,100dvh - 230px);max-height:max(120px,min(560px,100dvh - 230px));overflow-y:auto;overflow-wrap:anywhere;padding:4px}
+.hilo:empty{min-height:0;padding:0}
+.yo{margin:0 0 14px auto;width:fit-content;max-width:85%;background:var(--t);color:var(--f);padding:12px 18px;border-radius:20px 20px 4px 20px;font-weight:700}
+.el{max-width:90%;border:2px solid var(--ra);padding:14px 18px;border-radius:20px 20px 20px 4px;margin-bottom:18px}.el>p{margin:0 0 6px;font-size:19px;min-height:1.5em}
+.el summary{font-size:15px}.el .temporada{margin:0;font-size:14px}.el dl{margin:6px 0;font-size:15px}.el dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;padding:5px 0;border-top:2px solid var(--ra)}.el dd{margin:0 0 0 auto;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.el .origen{margin:0}.el .origen a,.el .ir{display:inline-flex;align-items:center;min-height:44px;min-width:44px}.el .ir{font-weight:700}
+.sug{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.sug button,.el .otra{min-height:44px;border:2px solid var(--ra);background:none;border-radius:99px;padding:8px 16px;text-align:left}.sug button:disabled{opacity:.35;cursor:default}.el .otra{margin-top:8px;border-color:var(--t);font-weight:700}
+.preg{display:flex;gap:8px;margin-top:12px}.preg input{flex:1;min-height:48px;padding:0 18px;border:2px solid var(--t);border-radius:99px;background:none;font:inherit;color:inherit}.preg input::placeholder{color:inherit;opacity:.75}.preg button{flex:none;min-height:48px;min-width:104px;padding:0 18px;border:0;border-radius:99px;background:var(--t);color:var(--f);font-weight:700}
+.nota{margin:8px 0 0}
+/* el botón fijo: por debajo de la ficha y del círculo de color; el pie le deja sitio */
+.flota{position:fixed;z-index:5;right:16px;bottom:max(16px,env(safe-area-inset-bottom));min-height:48px;padding:0 22px;border:2px solid var(--bo);border-radius:99px;background:var(--ac);color:var(--bo);font-weight:700;box-shadow:0 4px 14px #0006}
+html:has(dialog[open]) .flota{display:none}html:has(app-chat){scroll-padding-bottom:80px}app-root:has(app-chat) footer{padding-bottom:88px}
 .nota,footer{font-size:14px}footer{padding-block:20px;border-top:2px solid var(--ra)}
 #globo{position:fixed;z-index:9;background:var(--t);color:var(--f);padding:12px 16px;border-radius:10px;display:grid;gap:2px;font-size:15px;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .15s,transform .15s;left:0;top:0;max-width:calc(100vw - 16px)}#globo.ver{opacity:1;transform:none}
 #tinta{position:fixed;inset:0;z-index:20;pointer-events:none;clip-path:circle(0 at 50% 50%)}
