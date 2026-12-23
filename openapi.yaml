@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: futbol-rag
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Contrato entre la API y la web. Las horas van en UTC; la web las muestra en hora de Madrid.
 
@@ -21,6 +21,101 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Estado' }
+
+  /api/chat:
+    post:
+      operationId: chat
+      summary: Responde a una pregunta sobre los datos guardados
+      description: |
+        La respuesta es un flujo de eventos (SSE). Se lee con `fetch`, no con `EventSource`, porque es
+        un POST. Cada evento lleva `event:` con su nombre y `data:` con un JSON en una línea; se
+        separan con una línea en blanco. Las líneas que empiezan por `:` son latidos y se ignoran.
+
+        | Evento | Datos | Cuántas veces |
+        |---|---|---|
+        | `buscando` | `ChatBuscando` | 0 o 1 |
+        | `fuentes` | `ChatFuentes` | 0 o 1, después de `buscando` y antes del texto |
+        | `texto` | `ChatTexto` | 0 o más; frases enteras y ya comprobadas |
+        | `fin` | `ChatFin` | 1, si todo fue bien |
+        | `error` | `ChatError` | 1, en lugar de `fin` |
+
+        Tras `fin` o `error` se cierra. Un cierre sin ninguno de los dos es una conexión cortada. Un
+        evento desconocido se ignora. Lo que ya se ha enviado nunca se corrige ni se retira.
+
+        El servidor no guarda la conversación: el navegador manda las últimas preguntas y las
+        consultas que se usaron, nunca el texto de las respuestas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChatPeticion' }
+            examples:
+              primera:
+                summary: EJEMPLO inventado, primera pregunta
+                value: { pregunta: '¿Cuántos goles lleva el Ejemplo A en casa?', equipo: null, historial: [] }
+              seguimiento:
+                summary: EJEMPLO inventado, pregunta de seguimiento
+                value:
+                  pregunta: '¿Y fuera?'
+                  equipo: null
+                  historial:
+                    - pregunta: '¿Cuántos goles lleva el Ejemplo A en casa?'
+                      consultas:
+                        - { herramienta: cifras_equipo, parametros: { equipo: ejemplo-a, ambito: casa } }
+      responses:
+        '200':
+          description: |
+            Flujo de eventos. También es 200 si falla el modelo o la base de datos: se cuenta en `error`.
+          headers:
+            X-Accel-Buffering:
+              description: Siempre `no`, para que nginx no retenga el flujo
+              schema: { type: string, const: 'no' }
+          content:
+            text/event-stream:
+              schema: { type: string }
+              examples:
+                respondida:
+                  summary: EJEMPLO inventado
+                  value: |+
+                    event: buscando
+                    data: {"titulos":["Ejemplo A · cifras en casa"]}
+
+                    event: fuentes
+                    data: {"consultas":[{"herramienta":"cifras_equipo","parametros":{"equipo":"ejemplo-a","ambito":"casa"},"titulo":"Ejemplo A · cifras en casa","temporada":"2026-27","abierta":false,"datos":[{"etiqueta":"Partidos jugados en casa","valor":"1 partido"},{"etiqueta":"Goles a favor en casa","valor":"2 goles"}],"origenes":[{"fuente":"football-data.co.uk","datosHasta":"2026-08-15","ultimaComprobacion":"2026-08-16T07:00:00Z","antiguo":false,"aviso":null}],"enlace":{"texto":"Clasificación de Segunda","ruta":"/liga/segunda"}}]}
+
+                    event: texto
+                    data: {"texto":"El Ejemplo A lleva 2 goles en casa, en 1 partido."}
+
+                    event: fin
+                    data: {"resultado":"respondida","opciones":[],"modelo":"ejemplo/modelo"}
+
+                aclarar:
+                  summary: EJEMPLO inventado, nombre ambiguo
+                  value: |+
+                    event: texto
+                    data: {"texto":"Hay más de un equipo que encaja. ¿Cuál dices?"}
+
+                    event: fin
+                    data: {"resultado":"aclarar","opciones":["Ejemplo A","Ejemplo B"],"modelo":"ejemplo/modelo"}
+
+                sinClave:
+                  summary: EJEMPLO, sin clave
+                  value: |+
+                    event: error
+                    data: {"codigo":"sin-clave","mensaje":"El chat no está configurado: falta la clave de NVIDIA. El resto de la web funciona igual."}
+
+        '400':
+          description: Pregunta vacía o demasiado larga, historial de más, o herramienta o parámetros que no existen
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+              example: { title: Pregunta no válida, status: 400, detail: La pregunta puede tener 300 caracteres como mucho }
+        '429':
+          description: Ya hay dos respuestas en marcha
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+              example: { title: Chat ocupado, status: 429, detail: Hay otras respuestas en marcha. Prueba en unos segundos }
 
   /api/clasificacion/{liga}:
     get:
@@ -334,12 +429,140 @@ components:
   schemas:
     Estado:
       type: object
-      required: [baseDatos, pgvector]
+      required: [baseDatos, pgvector, chat]
       properties:
         baseDatos: { type: boolean }
         pgvector:
           type: [string, 'null']
           description: Versión instalada, o null si la base de datos no responde
+        chat:
+          type: boolean
+          description: Hay clave del modelo puesta. No dice si es válida ni si el modelo responde
+
+    ChatPeticion:
+      type: object
+      required: [pregunta, equipo, historial]
+      properties:
+        pregunta: { type: string, minLength: 1, maxLength: 300 }
+        equipo:
+          type: [string, 'null']
+          description: Id del equipo de la página abierta («¿cuántos puntos llevamos?»); null en las demás
+        historial:
+          type: array
+          maxItems: 4
+          description: Turnos anteriores, del más antiguo al más reciente
+          items:
+            type: object
+            required: [pregunta, consultas]
+            properties:
+              pregunta: { type: string, minLength: 1, maxLength: 300 }
+              consultas:
+                type: array
+                maxItems: 3
+                description: Las que llegaron en `fuentes`; vacío si no hubo
+                items: { $ref: '#/components/schemas/ChatLlamada' }
+
+    ChatLlamada:
+      type: object
+      required: [herramienta, parametros]
+      properties:
+        herramienta:
+          type: string
+          enum: [clasificacion, cifras_equipo, evolucion, partidos_equipo, ficha_partido, comparar]
+        parametros:
+          type: object
+          description: Ya resueltos. Los equipos van por id
+          additionalProperties: { type: string }
+
+    ChatBuscando:
+      type: object
+      required: [titulos]
+      properties:
+        titulos: { type: array, minItems: 1, maxItems: 3, items: { type: string } }
+
+    ChatFuentes:
+      type: object
+      required: [consultas]
+      properties:
+        consultas:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: { $ref: '#/components/schemas/ChatConsulta' }
+
+    ChatConsulta:
+      description: Una consulta hecha y lo que devolvió. Lo escribe todo el servidor, nada el modelo
+      allOf:
+        - $ref: '#/components/schemas/ChatLlamada'
+        - type: object
+          required: [titulo, temporada, abierta, datos, origenes, enlace]
+          properties:
+            titulo: { type: string }
+            temporada: { type: string }
+            abierta:
+              type: boolean
+              description: Los datos son la respuesta (goleadores, una lista) y se enseñan desplegados
+            datos:
+              type: array
+              items:
+                type: object
+                required: [etiqueta, valor]
+                properties:
+                  etiqueta: { type: string }
+                  valor: { type: string, description: Ya escrito en español y con su unidad }
+            origenes:
+              type: array
+              minItems: 1
+              items: { $ref: '#/components/schemas/ChatOrigen' }
+            enlace:
+              type: object
+              description: Página o ficha de la que salen los datos
+              required: [texto, ruta]
+              properties:
+                texto: { type: string }
+                ruta: { type: string, pattern: '^/[a-z]', description: Ruta interna de la web }
+
+    ChatOrigen:
+      type: object
+      required: [fuente, datosHasta, ultimaComprobacion, antiguo, aviso]
+      properties:
+        fuente: { type: string, enum: [football-data.co.uk, TheSportsDB, Highlightly] }
+        datosHasta: { type: [string, 'null'], format: date, description: Solo en football-data.co.uk }
+        ultimaComprobacion: { type: [string, 'null'], format: date-time }
+        antiguo: { type: boolean }
+        aviso: { type: [string, 'null'] }
+
+    ChatTexto:
+      type: object
+      required: [texto]
+      properties:
+        texto: { type: string, description: Una frase. Texto plano; las frases se unen con un espacio }
+
+    ChatFin:
+      type: object
+      required: [resultado, opciones, modelo]
+      properties:
+        resultado:
+          type: string
+          enum: [respondida, solo-datos, cortada, aclarar, sin-datos]
+          description: |
+            `respondida`: completa. `solo-datos`: los datos están en `fuentes`, pero no hay redacción
+            de fiar. `cortada`: se paró después de enseñar algo; lo enseñado vale. `aclarar`: falta
+            saber qué equipo. `sin-datos`: no lo sabe.
+        opciones:
+          type: array
+          items: { type: string }
+          description: Solo en `aclarar`; nombres para elegir. Puede ir vacío
+        modelo: { type: string, description: El último modelo que contestó }
+
+    ChatError:
+      type: object
+      required: [codigo, mensaje]
+      properties:
+        codigo:
+          type: string
+          enum: [sin-clave, clave-rechazada, cuota, tiempo, modelo-no-disponible, base-de-datos, interno]
+        mensaje: { type: string, description: Para enseñar tal cual }
 
     Liga:
       type: string

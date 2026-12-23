@@ -1,5 +1,7 @@
 package com.futbolrag.api.estado;
 
+import com.futbolrag.api.Ajustes;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -14,8 +16,11 @@ class EstadoController {
 
 	private final JdbcClient jdbc;
 
-	EstadoController(JdbcClient jdbc) {
+	private final boolean chat;
+
+	EstadoController(JdbcClient jdbc, Ajustes ajustes) {
 		this.jdbc = jdbc;
+		this.chat = ajustes.chat().conClave();
 	}
 
 	@GetMapping("/api/estado")
@@ -24,11 +29,11 @@ class EstadoController {
 			String version = jdbc.sql("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
 				.query(String.class)
 				.single();
-			return new Estado(true, version);
+			return new Estado(true, version, chat);
 		}
 		catch (DataAccessException ex) {
 			log.error("La base de datos no responde", ex);
-			return new Estado(false, null);
+			return new Estado(false, null, chat);
 		}
 	}
 

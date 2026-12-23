@@ -9,3 +9,6 @@ futbol:
     api-key: ""
     url: http://127.0.0.1:9
     pausa: 0s
+  chat:
+    api-key: ""
+    url: http://127.0.0.1:9

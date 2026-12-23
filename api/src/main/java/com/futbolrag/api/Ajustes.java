@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("futbol")
 public record Ajustes(String temporada, List<String> seguidos, Importar importar, String footballDataUrl,
-		String thesportsdbUrl, Duration pausaSportsdb, Highlightly highlightly) {
+		String thesportsdbUrl, Duration pausaSportsdb, Highlightly highlightly, Chat chat) {
 
 	public record Importar(boolean activo, Duration cada) {
 	}
@@ -30,6 +30,26 @@ public record Ajustes(String temporada, List<String> seguidos, Importar importar
 		@Override
 		public String toString() {
 			return "Highlightly[url=" + url + ", conClave=" + conClave() + "]";
+		}
+
+	}
+
+	/**
+	 * El chat. Sin clave no llama a nadie. Los «extra» son JSON que se añade a la petición al modelo;
+	 * vacíos, se usa el de por defecto, y {@code {}} es no añadir nada.
+	 */
+	public record Chat(String apiKey, String url, String modelo, String reserva, String modeloExtra,
+			String reservaExtra, Duration esperaElegir, Duration esperaFrase, Duration esperaTotal, Duration latido,
+			List<String> anfitriones) {
+
+		public boolean conClave() {
+			return apiKey != null && !apiKey.isBlank();
+		}
+
+		/** La clave no sale en ningún texto. */
+		@Override
+		public String toString() {
+			return "Chat[url=" + url + ", modelo=" + modelo + ", reserva=" + reserva + ", conClave=" + conClave() + "]";
 		}
 
 	}

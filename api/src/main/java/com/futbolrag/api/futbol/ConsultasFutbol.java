@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -87,6 +88,11 @@ public class ConsultasFutbol {
 		this.jdbc = jdbc;
 		this.importaciones = importaciones;
 		this.reloj = reloj;
+	}
+
+	/** Los de las dos ligas. */
+	public List<Equipo> equipos() {
+		return Arrays.stream(Liga.values()).flatMap(liga -> equipos(liga).values().stream()).toList();
 	}
 
 	public TablaLiga clasificacion(String idLiga) {

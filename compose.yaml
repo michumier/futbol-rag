@@ -30,6 +30,13 @@ services:
       THESPORTSDB_URL: ${THESPORTSDB_URL:-https://www.thesportsdb.com/api/v1/json/123}
       HIGHLIGHTLY_API_KEY: ${HIGHLIGHTLY_API_KEY:-}
       HIGHLIGHTLY_URL: ${HIGHLIGHTLY_URL:-https://soccer.highlightly.net}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      CHAT_URL: ${CHAT_URL:-https://integrate.api.nvidia.com/v1}
+      CHAT_MODELO: ${CHAT_MODELO:-nvidia/nemotron-3.5-lightning-30b-a3b}
+      CHAT_RESERVA: ${CHAT_RESERVA:-}
+      CHAT_MODELO_EXTRA: ${CHAT_MODELO_EXTRA:-}
+      CHAT_RESERVA_EXTRA: ${CHAT_RESERVA_EXTRA:-}
+      CHAT_ANFITRIONES: ${CHAT_ANFITRIONES:-localhost,127.0.0.1,[::1],web,api}
     ports:
       - "127.0.0.1:8090:8080"
     depends_on:
@@ -42,6 +49,24 @@ services:
       - "127.0.0.1:4210:8080"
     depends_on:
       - api
+
+  # Para evaluar el chat (eval/): solo arrancan si se piden por su nombre.
+  modelo-falso:
+    image: node:24-alpine
+    profiles: [eval]
+    command: ["node", "/eval/modelo-falso.mjs"]
+    volumes:
+      - ./eval:/eval:ro
+
+  eval:
+    image: node:24-alpine
+    profiles: [eval]
+    command: ["node", "/eval/evaluar.mjs"]
+    environment:
+      BASE_URL: http://web:8080
+      CASOS: ${CASOS:-}
+    volumes:
+      - ./eval:/eval:ro
 
 volumes:
   datos:

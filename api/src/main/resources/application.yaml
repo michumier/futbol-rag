@@ -7,6 +7,10 @@ spring:
     password: ${DB_PASSWORD:futbol}
     hikari:
       connection-timeout: 3000 # si la base de datos cae, la API contesta pronto en vez de esperar 30 s
+logging:
+  level:
+    # Spring AI apunta el fallo con el cuerpo de la respuesta: de eso ya se encarga Chat, sin él
+    org.springframework.ai.chat.model.MessageAggregator: "off"
 management:
   endpoints:
     web:
@@ -25,3 +29,15 @@ futbol:
     api-key: ${HIGHLIGHTLY_API_KEY:} # opcional: sin ella no se pide nada
     url: ${HIGHLIGHTLY_URL:https://soccer.highlightly.net}
     pausa: 500ms
+  chat:
+    api-key: ${NVIDIA_API_KEY:} # la pone Miguel; sin ella el chat avisa y el resto funciona
+    url: ${CHAT_URL:https://integrate.api.nvidia.com/v1}
+    modelo: ${CHAT_MODELO:nvidia/nemotron-3.5-lightning-30b-a3b}
+    reserva: ${CHAT_RESERVA:} # vacía: el mismo modelo, con temperatura 0,4
+    modelo-extra: ${CHAT_MODELO_EXTRA:}
+    reserva-extra: ${CHAT_RESERVA_EXTRA:}
+    espera-elegir: 20s
+    espera-frase: 20s # hasta la primera frase
+    espera-total: 60s
+    latido: 5s
+    anfitriones: ${CHAT_ANFITRIONES:localhost,127.0.0.1,[::1],web,api} # nombres en Host; otro, 403

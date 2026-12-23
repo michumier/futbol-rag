@@ -1,0 +1,90 @@
+[
+  {
+    "name": "clasificacion",
+    "description": "Tabla de una liga: posición, puntos, partidos y goles de todos sus equipos. Sirve para saber qué equipo va líder. No tiene jugadores.",
+    "parameters": {
+      "type": "object",
+      "properties": { "liga": { "type": "string", "enum": ["primera", "segunda"] } },
+      "required": ["liga"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cifras_equipo",
+    "description": "Cifras de un equipo en la temporada: puesto, puntos, goles, victorias, empates, derrotas, goles esperados, tiros y córners.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "equipo": { "type": "string", "description": "Nombre del equipo tal como lo dice el usuario" },
+        "ambito": { "type": "string", "enum": ["total", "casa", "fuera", "casa_y_fuera"] },
+        "datos": {
+          "type": "array",
+          "description": "Solo lo que se pregunta",
+          "items": { "type": "string", "enum": ["puesto", "puntos", "goles_favor", "goles_contra", "partidos", "resultados", "xg", "tiros", "corners"] },
+          "minItems": 1,
+          "maxItems": 4
+        }
+      },
+      "required": ["equipo", "ambito"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "evolucion",
+    "description": "Cómo ha cambiado el puesto de un equipo: el actual, el mejor, el peor y el del primer partido.",
+    "parameters": {
+      "type": "object",
+      "properties": { "equipo": { "type": "string", "description": "Nombre del equipo tal como lo dice el usuario" } },
+      "required": ["equipo"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "partidos_equipo",
+    "description": "Los últimos resultados de un equipo, o su próximo partido.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "equipo": { "type": "string", "description": "Nombre del equipo tal como lo dice el usuario" },
+        "cuales": { "type": "string", "enum": ["ultimos", "proximo"] }
+      },
+      "required": ["equipo", "cuales"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "ficha_partido",
+    "description": "Un partido jugado: marcador y estadísticas, goleadores o alineaciones. Sin rival, el último.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "equipo": { "type": "string", "description": "Nombre del equipo tal como lo dice el usuario" },
+        "rival": { "type": "string", "description": "El otro equipo, si se dice" },
+        "sede": { "type": "string", "enum": ["casa", "fuera"], "description": "Dónde jugó «equipo», si se dice" },
+        "detalle": { "type": "string", "enum": ["resumen", "goles", "alineaciones"] }
+      },
+      "required": ["equipo", "detalle"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "comparar",
+    "description": "Compara las cifras de la temporada de dos equipos.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "equipo_a": { "type": "string", "description": "Nombre del primer equipo" },
+        "equipo_b": { "type": "string", "description": "Nombre del segundo equipo" },
+        "datos": {
+          "type": "array",
+          "description": "Solo lo que se pregunta. Si la comparación es general: puntos, goles_favor y goles_contra",
+          "items": { "type": "string", "enum": ["puesto", "puntos", "goles_favor", "goles_contra", "partidos", "resultados", "xg", "tiros", "corners"] },
+          "minItems": 1,
+          "maxItems": 4
+        }
+      },
+      "required": ["equipo_a", "equipo_b"],
+      "additionalProperties": false
+    }
+  }
+]
