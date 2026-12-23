@@ -9,13 +9,29 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Lo que se puede cambiar sin tocar código. {@code temporada} es como «2026-27»; {@code seguidos}
- * son los equipos de los que se pide próximo partido y estadio.
+ * son los equipos de los que se pide próximo partido y estadio, y los primeros en pedir goles y
+ * alineaciones.
  */
 @ConfigurationProperties("futbol")
 public record Ajustes(String temporada, List<String> seguidos, Importar importar, String footballDataUrl,
-		String thesportsdbUrl, Duration pausaSportsdb) {
+		String thesportsdbUrl, Duration pausaSportsdb, Highlightly highlightly) {
 
 	public record Importar(boolean activo, Duration cada) {
+	}
+
+	/** Goles y alineaciones. Sin clave no se pide nada. */
+	public record Highlightly(String apiKey, String url, Duration pausa) {
+
+		public boolean conClave() {
+			return apiKey != null && !apiKey.isBlank();
+		}
+
+		/** La clave no sale en ningún texto. */
+		@Override
+		public String toString() {
+			return "Highlightly[url=" + url + ", conClave=" + conClave() + "]";
+		}
+
 	}
 
 	/** «2026-27» → «2627». */
@@ -35,7 +51,8 @@ public record Ajustes(String temporada, List<String> seguidos, Importar importar
 		return LocalDate.of(anioInicial(), Month.JULY, 1);
 	}
 
-	private int anioInicial() {
+	/** «2026-27» → 2026. */
+	public int anioInicial() {
 		return Integer.parseInt(temporada.substring(0, 4));
 	}
 

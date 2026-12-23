@@ -21,3 +21,7 @@ futbol:
   football-data-url: ${FOOTBALL_DATA_URL:https://www.football-data.co.uk}
   thesportsdb-url: ${THESPORTSDB_URL:https://www.thesportsdb.com/api/v1/json/123}
   pausa-sportsdb: 3s # entre llamadas: con ráfagas responde 429
+  highlightly:
+    api-key: ${HIGHLIGHTLY_API_KEY:} # opcional: sin ella no se pide nada
+    url: ${HIGHLIGHTLY_URL:https://soccer.highlightly.net}
+    pausa: 500ms

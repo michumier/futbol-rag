@@ -28,6 +28,8 @@ services:
       IMPORTAR_CADA: ${IMPORTAR_CADA:-12h}
       FOOTBALL_DATA_URL: ${FOOTBALL_DATA_URL:-https://www.football-data.co.uk}
       THESPORTSDB_URL: ${THESPORTSDB_URL:-https://www.thesportsdb.com/api/v1/json/123}
+      HIGHLIGHTLY_API_KEY: ${HIGHLIGHTLY_API_KEY:-}
+      HIGHLIGHTLY_URL: ${HIGHLIGHTLY_URL:-https://soccer.highlightly.net}
     ports:
       - "127.0.0.1:8090:8080"
     depends_on:

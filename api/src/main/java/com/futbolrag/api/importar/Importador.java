@@ -13,7 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-/** Importa lo que toque: Primera, Segunda y TheSportsDB, cada una por su cuenta. */
+/** Importa lo que toque: Primera, Segunda, TheSportsDB y Highlightly, cada una por su cuenta. */
 @Service
 public class Importador {
 
@@ -29,14 +29,17 @@ public class Importador {
 
 	private final ImportadorTheSportsDb sportsDb;
 
+	private final ImportadorHighlightly highlightly;
+
 	private final Clock reloj;
 
 	Importador(Ajustes ajustes, Importaciones importaciones, ImportadorFootballData footballData,
-			ImportadorTheSportsDb sportsDb, Clock reloj) {
+			ImportadorTheSportsDb sportsDb, ImportadorHighlightly highlightly, Clock reloj) {
 		this.ajustes = ajustes;
 		this.importaciones = importaciones;
 		this.footballData = footballData;
 		this.sportsDb = sportsDb;
+		this.highlightly = highlightly;
 		this.reloj = reloj;
 	}
 
@@ -51,6 +54,13 @@ public class Importador {
 			siToca(Importaciones.FOOTBALL_DATA, liga.id(), () -> footballData.importar(liga));
 		}
 		siToca(Importaciones.THESPORTSDB, null, sportsDb::importar);
+		if (highlightly.activo()) {
+			var pasada = new ImportadorHighlightly.Pasada();
+			for (Liga liga : Liga.values()) {
+				siToca(Importaciones.HIGHLIGHTLY, liga.id(), () -> highlightly.importarLista(pasada, liga));
+			}
+			siToca(Importaciones.HIGHLIGHTLY, null, () -> highlightly.importarFichas(pasada));
+		}
 	}
 
 	/** El fallo de una fuente, incluso al anotarlo, no para las demás. */

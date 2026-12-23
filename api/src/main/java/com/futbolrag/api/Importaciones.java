@@ -9,13 +9,18 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** El diario de intentos: una fila por intento, bueno o malo. {@code liga} es null en TheSportsDB. */
+/**
+ * El diario de intentos: una fila por intento, bueno o malo. {@code liga} es null en TheSportsDB y en
+ * las fichas de Highlightly.
+ */
 @Repository
 public class Importaciones {
 
 	public static final String FOOTBALL_DATA = "football-data";
 
 	public static final String THESPORTSDB = "thesportsdb";
+
+	public static final String HIGHLIGHTLY = "highlightly";
 
 	public enum Resultado {
 

@@ -6,7 +6,7 @@ import java.util.Optional;
 /** Las dos ligas y cómo las llama cada fuente. */
 public enum Liga {
 
-	PRIMERA("primera", "SP1", "4335", 20), SEGUNDA("segunda", "SP2", "4400", 22);
+	PRIMERA("primera", "SP1", "4335", 119924, 20), SEGUNDA("segunda", "SP2", "4400", 120775, 22);
 
 	private final String id;
 
@@ -14,12 +14,15 @@ public enum Liga {
 
 	private final String idSportsDb;
 
+	private final int idHighlightly;
+
 	private final int equipos;
 
-	Liga(String id, String codigoFootballData, String idSportsDb, int equipos) {
+	Liga(String id, String codigoFootballData, String idSportsDb, int idHighlightly, int equipos) {
 		this.id = id;
 		this.codigoFootballData = codigoFootballData;
 		this.idSportsDb = idSportsDb;
+		this.idHighlightly = idHighlightly;
 		this.equipos = equipos;
 	}
 
@@ -33,6 +36,10 @@ public enum Liga {
 
 	public String idSportsDb() {
 		return idSportsDb;
+	}
+
+	public int idHighlightly() {
+		return idHighlightly;
 	}
 
 	public int equipos() {
