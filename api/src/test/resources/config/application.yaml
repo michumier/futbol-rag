@@ -1,0 +1,7 @@
+# Los tests nunca llaman a las fuentes: sin tarea programada y apuntando a un puerto cerrado.
+futbol:
+  importar:
+    activo: false
+  football-data-url: http://127.0.0.1:9
+  thesportsdb-url: http://127.0.0.1:9
+  pausa-sportsdb: 0s
