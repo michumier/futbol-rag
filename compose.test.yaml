@@ -1,0 +1,33 @@
+# Tests en un proyecto aparte, con una base de datos que se tira al acabar.
+name: futbol-rag-test
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: futbol
+      POSTGRES_USER: futbol
+      POSTGRES_PASSWORD: futbol
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U futbol -d futbol"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: api
+      target: test
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: web
+      target: test

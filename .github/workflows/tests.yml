@@ -1,0 +1,24 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [api, web]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tests
+        run: docker compose -f compose.test.yaml run --rm --build ${{ matrix.parte }}
+      - name: Compilar la imagen
+        run: docker compose build ${{ matrix.parte }}
