@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: futbol-rag-api
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5440}/${DB_NAME:futbol}
+    username: ${DB_USER:futbol}
+    password: ${DB_PASSWORD:futbol}
+    hikari:
+      connection-timeout: 3000 # si la base de datos cae, la API contesta pronto en vez de esperar 30 s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
