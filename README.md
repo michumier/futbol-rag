@@ -21,6 +21,7 @@ Los datos se importan solos unos segundos después de arrancar y luego cada 12 h
 
 - [football-data.co.uk](https://www.football-data.co.uk/): resultados y estadísticas de cada partido. Su autor los ofrece solo para uso particular, no comercial ni para entrenar modelos.
 - [TheSportsDB](https://www.thesportsdb.com/): escudos, estadios y próximos partidos.
+- [Highlightly](https://highlightly.net/): jornada, goles, tarjetas, cambios y alineaciones. Es opcional: hace falta una clave propia en `.env` (`HIGHLIGHTLY_API_KEY`, ver `.env.example`); sin ella todo lo demás funciona. El plan gratuito da 100 consultas al día, así que cada partido se pide una vez y se guarda; completar una temporada a medias lleva varios días. Sus datos tampoco se suben al repositorio.
 
 Este es un proyecto personal que se usa en local. **El repositorio no incluye datos de las fuentes**: los tests usan partidos inventados.
 
