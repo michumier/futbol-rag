@@ -1,0 +1,12 @@
+/* Página provisional: el diseño de verdad se elige en la fase 2. */
+main {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+.fallo {
+  color: #b00020;
+}

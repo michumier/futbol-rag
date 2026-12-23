@@ -1,0 +1,21 @@
+<main>
+  <h1>futbol-rag</h1>
+  <p>Estadísticas del Real Oviedo y del Real Madrid. En construcción.</p>
+
+  <ul aria-live="polite">
+    <li>Web: funciona</li>
+    @if (estado.isLoading()) {
+      <li>API: comprobando…</li>
+    } @else if (estado.error()) {
+      <li class="fallo">API: no responde</li>
+    } @else if (estado.value(); as e) {
+      <li>API: funciona</li>
+      @if (e.baseDatos) {
+        <li>Base de datos: funciona (pgvector {{ e.pgvector }})</li>
+      } @else {
+        <li class="fallo">Base de datos: no responde</li>
+      }
+    }
+  </ul>
+</main>
+<router-outlet />
