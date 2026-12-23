@@ -1,0 +1,169 @@
+@let v = vista();
+<dialog
+  #dialogo
+  [attr.aria-labelledby]="v ? 'ft' : null"
+  [attr.aria-label]="v ? null : 'Ficha del partido'"
+  (cancel)="escape($event)"
+  (close)="cerradoSolo()"
+  (keydown)="tecla($event)"
+>
+  <div class="fb b">
+    <span>{{ contador() }}</span>
+    <button
+      type="button"
+      data-m="-1"
+      aria-label="Partido anterior"
+      [disabled]="!hayAnterior()"
+      (click)="mover(-1, $event.currentTarget)"
+    >
+      ← <em>Anterior</em>
+    </button>
+    <button
+      type="button"
+      data-m="1"
+      aria-label="Partido siguiente"
+      [disabled]="!haySiguiente()"
+      (click)="mover(1, $event.currentTarget)"
+    >
+      <em>Siguiente</em> →
+    </button>
+    <button #cerrarBoton type="button" class="x" (click)="cerrar()">Cerrar</button>
+  </div>
+
+  @if (ficha.fallo()) {
+    <div class="b">
+      <app-fallo
+        que="el partido"
+        [conservado]="!!v"
+        [error]="ficha.fallo()"
+        (reintentar)="ficha.recargar()"
+      />
+    </div>
+  } @else if (!v) {
+    <p class="b" role="status">Cargando el partido…</p>
+  }
+
+  <!-- Un partido distinto se vuelve a montar entero: las barras crecen y los jugadores caen. -->
+  @for (pt of v ? [v] : []; track pt.clave) {
+    <div class="b">
+      <div class="fm" id="ft">
+        @for (l of pt.lados; track $index; let primero = $first) {
+          <div>
+            <app-escudo [equipo]="l.equipo" [tam]="140" /><b>{{ l.equipo.nombre }}</b>
+            @if (l.goleadores.length) {
+              <ul class="fg">
+                @for (g of l.goleadores; track $index) {
+                  <li>{{ g }}</li>
+                }
+              </ul>
+            }
+          </div>
+          @if (primero) {
+            <div class="g">{{ pt.marcador }}</div>
+          }
+        }
+      </div>
+      <p class="fd">{{ pt.linea }}</p>
+      <div class="fc">
+        <section>
+          <h2>{{ pt.relato.titulo }}</h2>
+          <p>{{ pt.relato.texto }}</p>
+          @for (s of pt.filas; track s.nombre; let j = $index) {
+            <div class="st" [style.--n]="j">
+              <p>
+                <b>{{ s.a }}</b><span>{{ s.nombre }}</span
+                ><b>{{ s.b }}</b>
+              </p>
+              <div aria-hidden="true">
+                @if (s.anchoA !== null) {
+                  <i [class]="pt.yo === 0 ? 'pr' : 'ri'" [style.--w]="s.anchoA"></i>
+                } @else {
+                  <span></span>
+                }
+                @if (s.anchoB !== null) {
+                  <i [class]="pt.yo === 1 ? 'pr' : 'ri'" [style.--w]="s.anchoB"></i>
+                } @else {
+                  <span></span>
+                }
+              </div>
+            </div>
+          }
+          <div class="mdd">
+            <section>
+              <h3 class="sub">En la tabla</h3>
+              <ul class="md">
+                @for (t of pt.tabla; track t.nombre) {
+                  <li>
+                    <span>{{
+                      pt.equipoId === null ? t.nombre + ', posición ese día' : 'Posición ese día'
+                    }}</span>
+                    <b>{{ t.posicion }}</b>
+                  </li>
+                  <li>
+                    <span>{{
+                      pt.equipoId === null ? t.nombre + ', puntos sumados' : 'Puntos sumados'
+                    }}</span>
+                    <b>{{ t.puntos }}</b>
+                  </li>
+                }
+              </ul>
+            </section>
+            @for (m of pt.medias; track m.nombre) {
+              <section>
+                <h3 class="sub">
+                  {{
+                    pt.equipoId === null ? m.nombre + ', frente a su media' : 'Frente a su media'
+                  }}
+                </h3>
+                <ul class="md">
+                  @for (d of m.datos; track d.nombre) {
+                    <li>
+                      <span>{{ d.nombre }}</span><b>{{ d.valor }}</b
+                      ><small>{{ d.nota }}</small>
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+          </div>
+        </section>
+        <section>
+          <h3 class="sub">Minuto a minuto</h3>
+          @if (pt.sinCronologia) {
+            <p>{{ pt.sinCronologia }}</p>
+          } @else {
+            <app-cronologia [eventos]="pt.cronologia.eventos" [descanso]="pt.descanso" />
+            @if (pt.cronologia.faltanTarjetas) {
+              <p class="nota">
+                En este partido la cronología no trae todas las tarjetas. El total bueno es el de
+                las estadísticas.
+              </p>
+            }
+          }
+        </section>
+      </div>
+    </div>
+    <section class="ali b">
+      <h2>Alineaciones</h2>
+      @if (pt.sinAlineaciones) {
+        <p style="margin: 12px 0 0">{{ pt.sinAlineaciones }}</p>
+      } @else if (pt.alineaciones) {
+        <app-alineaciones
+          [alineaciones]="pt.alineaciones"
+          [nombres]="pt.nombres"
+          [eventos]="pt.cronologia.eventos"
+          [yo]="pt.yo"
+        />
+      }
+    </section>
+    <div class="b nota pief">
+      <app-origen [origen]="pt.f.datos" [sinActualizar]="!!ficha.fallo()" />
+      @if (pt.consultado) {
+        <p>
+          Goles y alineaciones: <a href="https://highlightly.net">Highlightly</a>, consultado el
+          {{ pt.consultado }}.
+        </p>
+      }
+    </div>
+  }
+</dialog>

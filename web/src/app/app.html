@@ -1,44 +1,19 @@
+<header class="b">
+  <b>futbol-rag</b>
+  <nav class="sel" aria-label="Secciones">
+    @for (e of menu; track e.url) {
+      <a [href]="e.url" [attr.aria-current]="actual(e.url)" (click)="cambio.ir($event, e.url)">{{
+        e.nombre
+      }}</a>
+    }
+  </nav>
+</header>
 <main>
-  <h1>futbol-rag</h1>
-  <p>Real Oviedo y Real Madrid. Página provisional para revisar las cifras. Horas de Madrid.</p>
-
-  <ul class="estado" aria-live="polite">
-    <li>Web: funciona</li>
-    @if (estado.fallo()) {
-      <li class="fallo">API: no responde</li>
-    } @else if (estado.valor(); as e) {
-      <li>API: funciona</li>
-      @if (e.baseDatos) {
-        <li>Base de datos: funciona (pgvector {{ e.pgvector }})</li>
-      } @else {
-        <li class="fallo">Base de datos: no responde</li>
-      }
-    } @else {
-      <li>API: comprobando…</li>
-    }
-  </ul>
-
-  <div class="dos">
-    @for (e of equipos; track e.id) {
-      <section [attr.aria-labelledby]="'titulo-' + e.id">
-        <h2 [id]="'titulo-' + e.id">{{ e.nombre }}</h2>
-        <app-ficha [equipoId]="e.id" />
-        <app-evolucion [equipoId]="e.id" />
-      </section>
-    }
-  </div>
-
-  <div class="dos">
-    @for (e of equipos; track e.id) {
-      <section>
-        <app-tabla [liga]="e.liga" [destacado]="e.id" />
-      </section>
-    }
-  </div>
-
-  <footer>
-    Datos de <a href="https://www.football-data.co.uk/">football-data.co.uk</a> y
-    <a href="https://www.thesportsdb.com/">TheSportsDB</a>.
-  </footer>
+  <router-outlet />
 </main>
-<router-outlet />
+<footer class="b">
+  Datos de <a href="https://www.football-data.co.uk/">football-data.co.uk</a>,
+  <a href="https://www.thesportsdb.com/">TheSportsDB</a> y
+  <a href="https://highlightly.net/">Highlightly</a>. Horas de Madrid.
+</footer>
+<div id="tinta" aria-hidden="true"></div>

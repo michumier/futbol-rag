@@ -32,10 +32,14 @@ export function recursoVivo<T>(url: () => string) {
       dato ?? (antes?.source.url === url ? antes.value : undefined),
   });
 
-  // El fallo se mantiene durante el reintento: solo lo quita una respuesta buena.
-  const fallo = linkedSignal<{ error: Error | undefined; cargando: boolean }, Error | undefined>({
-    source: () => ({ error: recurso.error(), cargando: recurso.isLoading() }),
-    computation: ({ error, cargando }, antes) => error ?? (cargando ? antes?.value : undefined),
+  // El fallo se mantiene durante el reintento de la misma dirección; al cambiar de dirección, no.
+  const fallo = linkedSignal<
+    { url: string; error: Error | undefined; cargando: boolean },
+    Error | undefined
+  >({
+    source: () => ({ url: url(), error: recurso.error(), cargando: recurso.isLoading() }),
+    computation: ({ url, error, cargando }, antes) =>
+      error ?? (cargando && antes?.source.url === url ? antes.value : undefined),
   });
 
   return { valor: valor.asReadonly(), fallo: fallo.asReadonly(), recargar };

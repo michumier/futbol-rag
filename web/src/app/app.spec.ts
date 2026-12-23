@@ -1,284 +1,573 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { App } from './app';
-import { clasificacion, datos, equipo, evolucion, ficha } from './ejemplos';
+import { routes } from './app.routes';
+import {
+  clasificacion,
+  datos,
+  detalleCompleto,
+  equipo,
+  evolucion,
+  ficha,
+  fichaPartido,
+  lista,
+  partido,
+} from './ejemplos';
 
 const FALLA = Symbol('falla');
+/** Se pide pero no se contesta: la pantalla se queda cargando. */
+const PENDIENTE = Symbol('pendiente');
+type Respuestas = Record<string, object | typeof FALLA | typeof PENDIENTE>;
+
+const PARTIDOS = [
+  partido('oviedo', 'ejemplo-b', { jornada: 1 }),
+  partido('ejemplo-c', 'oviedo', { jornada: 2, inicio: '2026-08-22T17:30:00Z' }, [0, 3]),
+];
+
+const respuestas = (cambios: Respuestas = {}): Respuestas => ({
+  '/api/equipos/oviedo': ficha(),
+  '/api/equipos/real-madrid': ficha({
+    equipo: equipo('real-madrid', 'Ejemplo Blanco'),
+    liga: 'primera',
+  }),
+  '/api/equipos/oviedo/partidos': lista(PARTIDOS),
+  '/api/equipos/real-madrid/partidos': lista([], 'primera'),
+  '/api/equipos/oviedo/evolucion': evolucion(),
+  '/api/equipos/real-madrid/evolucion': evolucion({ liga: 'primera', puntos: [] }),
+  '/api/clasificacion/segunda': clasificacion('segunda'),
+  '/api/clasificacion/primera': clasificacion('primera'),
+  '/api/clasificacion/segunda/partidos': lista(PARTIDOS),
+  '/api/clasificacion/primera/partidos': lista([], 'primera'),
+  '/api/partidos/oviedo/ejemplo-b': fichaPartido(),
+  '/api/partidos/ejemplo-c/oviedo': fichaPartido('ejemplo-c', 'oviedo', {
+    detalle: detalleCompleto(),
+  }),
+  ...cambios,
+});
 
 describe('App', () => {
   let http: HttpTestingController;
 
+  beforeAll(() => {
+    // jsdom no siempre trae los métodos de <dialog>.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+  });
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes, withComponentInputBinding()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
 
-  /** Abre la página y contesta todas las peticiones; `cambios` sustituye algunas respuestas. */
-  async function abrir(cambios: Record<string, object | typeof FALLA> = {}) {
+  async function abrir(url: string, cambios: Respuestas = {}) {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-
-    const respuestas: Record<string, object | typeof FALLA> = {
-      '/api/estado': { baseDatos: true, pgvector: '0.8.1' },
-      '/api/equipos/oviedo': ficha(),
-      '/api/equipos/real-madrid': ficha({ liga: 'primera' }),
-      '/api/equipos/oviedo/evolucion': evolucion(),
-      '/api/equipos/real-madrid/evolucion': evolucion({ liga: 'primera' }),
-      '/api/clasificacion/segunda': clasificacion('segunda'),
-      '/api/clasificacion/primera': clasificacion('primera'),
-      ...cambios,
-    };
-    for (const [url, cuerpo] of Object.entries(respuestas)) {
-      const peticion = http.expectOne(url);
-      if (cuerpo === FALLA) {
-        peticion.flush(
-          { title: 'Datos no disponibles', status: 503, detail: 'La base de datos no responde' },
-          { status: 503, statusText: 'Service Unavailable' },
-        );
-      } else {
-        peticion.flush(cuerpo);
-      }
-    }
-    await fixture.whenStable();
-    http.verify();
-
+    const router = TestBed.inject(Router);
+    const todas = respuestas(cambios);
     const raiz = fixture.nativeElement as HTMLElement;
-    const uno = (selector: string) => raiz.querySelector(selector) as HTMLElement;
-    return { fixture, raiz, uno, texto: () => raiz.textContent ?? '' };
+
+    /** Contesta lo que se vaya pidiendo hasta que no quede nada. */
+    async function contestar() {
+      for (let vuelta = 0; vuelta < 6; vuelta++) {
+        await new Promise((listo) => setTimeout(listo));
+        fixture.detectChanges();
+        for (const peticion of http.match(() => true)) {
+          if (peticion.cancelled || todas[peticion.request.url] === PENDIENTE) continue;
+          const cuerpo = todas[peticion.request.url];
+          if (cuerpo === FALLA) {
+            peticion.flush(
+              { detail: 'La base de datos no responde' },
+              { status: 503, statusText: 'Service Unavailable' },
+            );
+          } else {
+            expect(cuerpo, peticion.request.url).toBeDefined();
+            peticion.flush(cuerpo as object);
+          }
+        }
+      }
+      fixture.detectChanges();
+    }
+
+    // Como al arrancar de verdad: el router escucha «atrás».
+    router.setUpLocationChangeListener();
+    await router.navigateByUrl(url);
+    await contestar();
+
+    const uno = (s: string) => raiz.querySelector(s) as HTMLElement;
+    const todos = (s: string) => [...raiz.querySelectorAll<HTMLElement>(s)];
+    const texto = () => (raiz.textContent ?? '').replace(/\s+/g, ' ');
+    const pulsar = async (el: HTMLElement) => {
+      el.click();
+      await contestar();
+    };
+    return { fixture, router, raiz, uno, todos, texto, pulsar, contestar };
   }
 
-  it('enseña que la API y la base de datos funcionan', async () => {
-    const { texto } = await abrir();
+  it('la raíz lleva al Oviedo, con sus colores y el menú marcado', async () => {
+    const { router, uno, texto, todos } = await abrir('/');
 
-    expect(texto()).toContain('API: funciona');
-    expect(texto()).toContain('Base de datos: funciona (pgvector 0.8.1)');
+    expect(router.url).toBe('/oviedo');
+    expect(document.documentElement.dataset['eq']).toBe('oviedo');
+    expect(uno('[aria-current=page]').textContent?.trim()).toBe('Oviedo');
+    expect(texto()).toContain('Segunda, 3 puntos en 1 partido.');
+    expect(todos('.buf a')).toHaveLength(2);
+    expect(todos('.par')).toHaveLength(2);
+    expect(texto()).toContain('Partido 2 de 2');
+    expect(texto()).toContain('Falta el dato de xG');
+    expect(texto()).toContain('No se conoce el próximo partido');
   });
 
-  it('avisa si la base de datos no responde', async () => {
-    const { texto } = await abrir({ '/api/estado': { baseDatos: false, pgvector: null } });
+  it('el ratón no descubre partidos que aún no están pintados', async () => {
+    const { uno, texto, contestar } = await abrir('/oviedo');
+    const rango = uno('input[type=range]') as HTMLInputElement;
+    rango.value = '1';
+    rango.dispatchEvent(new Event('input'));
+    await contestar();
+    const segundo = uno('.par[data-i="1"]');
+    const encima = new MouseEvent('pointerenter') as PointerEvent;
+    Object.defineProperty(encima, 'pointerType', { value: 'mouse' });
+    segundo.dispatchEvent(encima);
+    await contestar();
 
-    expect(texto()).toContain('Base de datos: no responde');
+    expect(texto()).toContain('Partido 1 de 2');
+    expect(segundo.classList).toContain('off');
   });
 
-  it('avisa si la API no responde', async () => {
-    const { texto } = await abrir({ '/api/estado': FALLA });
+  it('cambia de equipo sin dejar el círculo de color puesto', async () => {
+    const { router, uno, pulsar, texto } = await abrir('/oviedo');
 
-    expect(texto()).toContain('API: no responde');
+    await pulsar(uno('.sel a[href="/real-madrid"]'));
+
+    expect(router.url).toBe('/real-madrid');
+    expect(document.documentElement.dataset['eq']).toBe('real-madrid');
+    expect(uno('#tinta').getAttribute('style')).toBeFalsy();
+    expect(texto()).toContain('Todavía no ha jugado');
   });
 
-  it('enseña las cifras con su fuente y fecha, y una raya si falta el xG', async () => {
-    const { uno, raiz } = await abrir();
-    const oviedo = uno('[aria-labelledby="titulo-oviedo"]');
-
-    expect(oviedo.textContent).toContain('Resultados hasta el 15 ago 2026');
-    expect(oviedo.textContent).toContain('Comprobado el 16 ago 2026 a las 09:00');
-    expect(oviedo.textContent).toContain('15 ago 2026, 19:30');
-    expect(oviedo.textContent).toContain('Victoria');
-    expect(oviedo.textContent).toContain('No se conoce el próximo partido de liga');
-
-    const filas = [...oviedo.querySelectorAll('tbody tr')].map((tr) =>
-      [...tr.children].map((c) => c.textContent?.trim()).join('|'),
-    );
-    expect(filas).toContain('xG a favor|1,50|1,50|1,50');
-    expect(filas).toContain('xG en contra|—|—|—');
-    expect(filas).toContain('xG|1,50|—');
-    expect(raiz.querySelectorAll('table:not(:has(caption))')).toHaveLength(0);
-    expect(raiz.querySelectorAll('th:not([scope])')).toHaveLength(0);
-  });
-
-  it('enseña el próximo partido y los que siguen sin resultado', async () => {
-    const partido = (inicio: string) => ({
-      inicio,
-      local: equipo('ejemplo-a', 'Ejemplo A'),
-      visitante: equipo('ejemplo-c', 'Ejemplo C'),
-    });
-    const { uno } = await abrir({
-      '/api/equipos/oviedo': ficha({
-        calendario: {
-          ...ficha().calendario,
-          proximo: partido('2027-01-10T16:00:00Z'),
-          sinResultado: [partido('2026-08-10T18:00:00Z')],
-        },
-      }),
-    });
-    const texto = uno('[aria-labelledby="titulo-oviedo"]').textContent;
-
-    expect(texto).toContain('Próximo partido de liga');
-    expect(texto).toContain('10 de enero de 2027, 17:00');
-    expect(texto).toContain('Partidos sin resultado');
-    expect(texto).toContain('10 ago 2026, 20:00');
-  });
-
-  it('dice que todavía no hay datos en vez de enseñar ceros', async () => {
-    const sin = datos({ datosHasta: null, ultimaComprobacion: null, antiguo: true });
-    const { raiz, texto } = await abrir({
-      '/api/equipos/oviedo': ficha({ datos: sin, posicion: null, ultimosPartidos: [] }),
-      '/api/equipos/real-madrid': ficha({ datos: sin, posicion: null, ultimosPartidos: [] }),
-      '/api/equipos/oviedo/evolucion': evolucion({ datos: sin, puntos: [] }),
-      '/api/equipos/real-madrid/evolucion': evolucion({ datos: sin, puntos: [] }),
-      '/api/clasificacion/segunda': clasificacion('segunda', { datos: sin }),
-      '/api/clasificacion/primera': clasificacion('primera', { datos: sin }),
-    });
-
-    expect(texto()).toContain('Todavía no hay datos');
-    expect(texto()).toContain('Sin ninguna comprobación correcta');
-    expect(raiz.querySelectorAll('table')).toHaveLength(0);
-  });
-
-  it('marca el dato antiguo y enseña el aviso', async () => {
-    const { uno } = await abrir({
-      '/api/clasificacion/segunda': clasificacion('segunda', {
-        datos: datos({ antiguo: true, aviso: 'La última actualización falló' }),
-      }),
-    });
-    const [segunda, primera] = [...uno('main').querySelectorAll('app-tabla')];
-
-    expect(segunda.textContent).toContain('Dato antiguo');
-    expect(segunda.textContent).toContain('La última actualización falló');
-    expect(primera.textContent).not.toContain('Dato antiguo');
-  });
-
-  it('explica el desempate pendiente', async () => {
-    const base = clasificacion('segunda');
-    const { texto } = await abrir({
-      '/api/clasificacion/segunda': {
-        ...base,
-        equipos: [{ ...base.equipos[0], desempatePendiente: true }],
-      },
-    });
-
-    expect(texto()).toContain('(desempate pendiente)');
-    expect(texto()).toContain('la tabla oficial puede ordenarlos de otra forma');
-  });
-
-  it('deja ver el nombre si el escudo no carga', async () => {
-    const { fixture, uno } = await abrir();
-    const tabla = uno('app-tabla');
-
-    tabla.querySelector('img')!.dispatchEvent(new Event('error'));
-    await fixture.whenStable();
-
-    expect(tabla.querySelector('img')).toBeNull();
-    expect(tabla.textContent).toContain('Ejemplo A');
-  });
-
-  it('si fallan unas peticiones, las demás se siguen viendo', async () => {
-    const { uno, texto } = await abrir({
-      '/api/equipos/oviedo': FALLA,
-      '/api/clasificacion/primera': FALLA,
-    });
-
-    expect(texto()).toContain('No se ha podido cargar la ficha del equipo');
-    expect(texto()).toContain('No se ha podido cargar la clasificación de Primera');
-    expect(texto()).toContain('La base de datos no responde');
-    expect(uno('[aria-labelledby="titulo-oviedo"] app-evolucion table')).toBeTruthy();
-    expect(uno('[aria-labelledby="titulo-real-madrid"] app-ficha table')).toBeTruthy();
-    expect(uno('app-tabla table')).toBeTruthy();
-  });
-
-  it('dice que está cargando mientras no llega la respuesta', () => {
+  it.each([
+    ['/oviedo', ['Cargando la ficha', 'Cargando los partidos', 'Cargando la evolución']],
+    ['/liga/segunda', ['Cargando la clasificación', 'Cargando los partidos']],
+    ['/comparador', ['Cargando las cifras del Oviedo', 'Cargando las cifras del Madrid']],
+    ['/oviedo/partido/oviedo/ejemplo-b', ['Cargando el partido']],
+  ])('%s dice que está cargando', async (url, textos) => {
     const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl(url);
     fixture.detectChanges();
     const texto = (fixture.nativeElement as HTMLElement).textContent;
 
-    expect(texto).toContain('Cargando la ficha');
-    expect(texto).toContain('Cargando la evolución');
-    expect(texto).toContain('Cargando la clasificación');
+    for (const t of textos) expect(texto).toContain(t);
   });
 
-  describe('al volver a la pestaña', () => {
-    const URL_FICHA = '/api/equipos/oviedo';
-
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date('2026-08-16T08:00:00Z'));
-      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  it('enseña cada error por separado, con Reintentar', async () => {
+    const { texto, uno } = await abrir('/oviedo', {
+      '/api/equipos/oviedo': FALLA,
+      '/api/equipos/oviedo/evolucion': FALLA,
     });
 
-    afterEach(() => {
-      vi.useRealTimers();
-      vi.restoreAllMocks();
+    expect(texto()).toContain('No se ha podido cargar la ficha del equipo');
+    expect(texto()).toContain('No se ha podido cargar la evolución');
+    expect(texto()).toContain('Reintentar');
+    expect(uno('.buf a')).toBeTruthy();
+  });
+
+  it.each([
+    ['/liga/segunda', '/api/clasificacion/segunda/partidos', 'No se ha podido cargar los partidos'],
+    ['/comparador', '/api/equipos/oviedo', 'No se ha podido cargar las cifras del Oviedo'],
+    [
+      '/oviedo/partido/oviedo/ejemplo-b',
+      '/api/partidos/oviedo/ejemplo-b',
+      'No se ha podido cargar el partido',
+    ],
+  ])('%s avisa si falla', async (url, peticion, aviso) => {
+    const { texto } = await abrir(url, { [peticion]: FALLA });
+
+    expect(texto()).toContain(aviso);
+    expect(texto()).toContain('La base de datos no responde');
+  });
+
+  it('no enseña ceros si todavía no hay datos', async () => {
+    const sin = datos({ datosHasta: null, antiguo: true });
+    const { texto, raiz } = await abrir('/oviedo', {
+      '/api/equipos/oviedo': ficha({ datos: sin, posicion: null }),
+      '/api/equipos/oviedo/partidos': { ...lista([]), datos: sin },
+      '/api/equipos/oviedo/evolucion': evolucion({ datos: sin, puntos: [] }),
     });
 
-    function volver(minutosDespues: number) {
-      vi.setSystemTime(Date.now() + minutosDespues * 60_000);
-      document.dispatchEvent(new Event('visibilitychange'));
-      TestBed.tick();
+    expect(texto()).toContain('Todavía no hay datos');
+    expect(texto()).toContain('Dato antiguo');
+    expect(raiz.querySelector('.cifras')).toBeNull();
+    expect(raiz.querySelector('table')).toBeNull();
+  });
+
+  it('la liga vacía lo dice', async () => {
+    const { texto } = await abrir('/liga/primera');
+
+    expect(texto()).toContain('Todavía no se ha jugado ningún partido');
+    expect(document.documentElement.dataset['eq']).toBe('real-madrid');
+  });
+
+  it('el comparador avisa y pone rayas, no ceros, sin partidos', async () => {
+    const total = { ...ficha().total, jugados: 0, xgFavor: null };
+    const { texto, todos } = await abrir('/comparador', {
+      '/api/equipos/oviedo': ficha({ total }),
+      '/api/equipos/real-madrid': ficha({ total }),
+    });
+
+    expect(texto()).toContain('no quién es mejor');
+    expect(todos('.cmp i')).toHaveLength(0);
+    expect(texto()).toContain('Oviedo: —');
+  });
+
+  it('una dirección que no existe, o una liga inventada, lo dice', async () => {
+    const { texto, router, contestar } = await abrir('/liga/tercera');
+    expect(texto()).toContain('Esta página no existe');
+
+    await router.navigateByUrl('/nada');
+    await contestar();
+    expect(texto()).toContain('Esta página no existe');
+  });
+
+  it('abre la ficha desde la bufanda, pasa al siguiente y la cierra', async () => {
+    const { router, uno, texto, pulsar, contestar } = await abrir('/oviedo');
+
+    await pulsar(uno('.buf a'));
+    expect(router.url).toBe('/oviedo/partido/oviedo/ejemplo-b');
+    expect((uno('dialog') as HTMLDialogElement).open).toBe(true);
+    expect(texto()).toContain('Partido 1 de 2');
+    expect(texto()).toContain('Ganó y generó más');
+    expect(texto()).toContain('El Oviedo tuvo ocasiones por valor de 1,50 goles');
+    expect(texto()).toContain('Todavía no tenemos el minuto a minuto');
+    expect(texto()).toContain('La fuente no trae bien las alineaciones');
+    expect((uno('[aria-label="Partido anterior"]') as HTMLButtonElement).disabled).toBe(true);
+
+    await pulsar(uno('[aria-label="Partido siguiente"]'));
+    expect(router.url).toBe('/oviedo/partido/ejemplo-c/oviedo');
+    expect(texto()).toContain('Partido 2 de 2');
+    expect(document.activeElement).toBe(uno('dialog .x'));
+
+    await pulsar(uno('dialog .x'));
+    await contestar();
+    expect(TestBed.inject(Location).path()).toBe('/oviedo');
+    expect(uno('dialog')).toBeNull();
+  });
+
+  it('por dirección directa cierra hacia la página padre', async () => {
+    const { router, uno, pulsar } = await abrir('/oviedo/partido/oviedo/ejemplo-b');
+
+    await pulsar(uno('dialog .x'));
+
+    expect(router.url).toBe('/oviedo');
+    expect(uno('dialog')).toBeNull();
+  });
+
+  it('pinta goles, cronología y alineaciones', async () => {
+    const { uno, todos, texto } = await abrir('/oviedo/partido/ejemplo-c/oviedo');
+
+    expect(uno('.fg').textContent).toContain('Punta 110 23′, 60′ (p)');
+    expect(todos('.cr li.gl')).toHaveLength(3);
+    expect(
+      todos('.cr li')
+        .map((li) => li.textContent?.trim())
+        .join('|'),
+    ).toContain('Descanso');
+    expect(texto()).toContain('Entra Suplente 120');
+    expect(texto()).toContain('no trae todas las tarjetas');
+    expect(texto()).toContain('consultado el 16 ago 2026');
+    expect(todos('.cp .ju')).toHaveLength(22);
+  });
+
+  it('con cuatro goles se ve «×4» y se lee el número', async () => {
+    const detalle = detalleCompleto();
+    const gol = detalle.cronologia.eventos[0];
+    detalle.cronologia.eventos = [gol, gol, gol, gol];
+    const { todos } = await abrir('/oviedo/partido/ejemplo-c/oviedo', {
+      '/api/partidos/ejemplo-c/oviedo': fichaPartido('ejemplo-c', 'oviedo', { detalle }),
+    });
+    const jugador = todos('.cp .ju').find((j) => j.textContent?.includes('×4'))!;
+
+    expect(jugador.querySelectorAll('svg')).toHaveLength(3);
+    expect(jugador.querySelector('.oculto')?.textContent).toContain('4 goles');
+  });
+
+  it('desde la liga la ficha es neutral', async () => {
+    const { uno, texto, todos } = await abrir('/liga/segunda/partido/oviedo/ejemplo-b');
+
+    expect(uno('.fc h2').textContent).toContain('Equipo oviedo ganó y generó más');
+    expect(texto()).toContain('Ocasiones por valor de 1,50 goles para Equipo oviedo y 0,80');
+    expect(texto()).toContain('Jornada 1');
+    expect(texto()).toContain('3.º → 5.º');
+    expect(todos('.mdd > section')).toHaveLength(3);
+  });
+
+  it('la liga se abre en el último partido y recuerda el grupo elegido', async () => {
+    const { router, uno, todos, texto, pulsar } = await abrir('/liga/segunda');
+    expect(uno('select').textContent).toContain('Jornada 2');
+    expect(todos('.partidos a')).toHaveLength(1);
+    expect(texto()).toContain('0–3');
+
+    await pulsar(uno('.elige [aria-label=Anterior]'));
+    expect(router.url).toBe('/liga/segunda?ver=1');
+    expect(texto()).toContain('2–1');
+
+    await pulsar(uno('.partidos a'));
+    expect(router.url).toBe('/liga/segunda/partido/oviedo/ejemplo-b?ver=1');
+  });
+
+  const teclear = (el: HTMLElement, key: string, mas: KeyboardEventInit = {}) =>
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...mas }));
+
+  it('el globo se abre con foco de teclado, no con el que devuelve la ficha', async () => {
+    const { uno, pulsar, contestar } = await abrir('/oviedo');
+    const franja = uno('.buf a');
+    // jsdom no sabe si el foco es de teclado: se le dice que sí.
+    const original = franja.matches.bind(franja);
+    franja.matches = ((s: string) =>
+      s === ':focus-visible' || original(s)) as typeof franja.matches;
+
+    franja.focus();
+    await contestar();
+    expect(uno('#globo').classList).toContain('ver');
+
+    await pulsar(franja);
+    await pulsar(uno('dialog .x'));
+    await contestar();
+
+    expect(uno('dialog')).toBeNull();
+    expect(document.activeElement).toBe(franja);
+    expect(uno('#globo').classList).not.toContain('ver');
+  });
+
+  it('el globo no se abre con el foco que deja el ratón', async () => {
+    const { uno, contestar } = await abrir('/oviedo');
+    const franja = uno('.buf a');
+    const original = franja.matches.bind(franja);
+    franja.matches = ((s: string) =>
+      s === ':focus-visible' ? false : original(s)) as typeof franja.matches;
+
+    franja.focus();
+    await contestar();
+
+    expect(uno('#globo').classList).not.toContain('ver');
+  });
+
+  it('el error de un partido no se enseña mientras carga otro', async () => {
+    const { texto, uno, pulsar } = await abrir('/oviedo/partido/oviedo/ejemplo-b', {
+      '/api/partidos/oviedo/ejemplo-b': FALLA,
+      '/api/partidos/ejemplo-c/oviedo': PENDIENTE,
+    });
+    expect(texto()).toContain('No se ha podido cargar el partido');
+
+    await pulsar(uno('[aria-label="Partido siguiente"]'));
+
+    expect(texto()).toContain('Cargando el partido');
+    expect(texto()).not.toContain('No se ha podido');
+  });
+
+  it('el error de una liga no se enseña mientras carga la otra', async () => {
+    const { texto, router, contestar } = await abrir('/liga/segunda', {
+      '/api/clasificacion/segunda/partidos': FALLA,
+      '/api/clasificacion/primera/partidos': PENDIENTE,
+    });
+    expect(texto()).toContain('No se ha podido cargar los partidos');
+
+    await router.navigateByUrl('/liga/primera');
+    await contestar();
+
+    expect(texto()).toContain('Cargando los partidos');
+    expect(texto()).not.toContain('No se ha podido');
+  });
+
+  it('Escape cierra la ficha y las flechas cambian de partido, salvo con modificadores', async () => {
+    const { router, uno, contestar } = await abrir('/oviedo/partido/oviedo/ejemplo-b');
+
+    for (const mas of [
+      { altKey: true },
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+    ]) {
+      teclear(uno('dialog'), 'ArrowRight', mas);
+      await contestar();
+      expect(router.url).toBe('/oviedo/partido/oviedo/ejemplo-b');
+    }
+    teclear(uno('dialog'), 'ArrowRight');
+    await contestar();
+    expect(router.url).toBe('/oviedo/partido/ejemplo-c/oviedo');
+    teclear(uno('dialog'), 'ArrowLeft');
+    await contestar();
+    expect(router.url).toBe('/oviedo/partido/oviedo/ejemplo-b');
+
+    const escape = new Event('cancel', { cancelable: true });
+    uno('dialog').dispatchEvent(escape);
+    await contestar();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(router.url).toBe('/oviedo');
+    expect(uno('dialog')).toBeNull();
+  });
+
+  it('en el extremo de la liga el foco pasa al selector', async () => {
+    const { uno, pulsar } = await abrir('/liga/segunda');
+    const anterior = uno('.elige [aria-label=Anterior]');
+    anterior.focus();
+
+    await pulsar(anterior);
+
+    expect((anterior as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(uno('select'));
+  });
+
+  it.each([
+    [{ golesFavor: 2, xgFavor: 1.96, xgContra: 1 }, 'Marca lo esperado'],
+    [{ golesFavor: 2, xgFavor: 1.5, xgContra: 1 }, 'Marca 0,5 goles más de lo esperado'],
+  ])('el titular de goles frente a xG: %o', async (cambios, titular) => {
+    const { texto } = await abrir('/oviedo', {
+      '/api/equipos/oviedo': ficha({ total: { ...ficha().total, ...cambios } }),
+    });
+
+    expect(texto()).toContain(titular);
+  });
+
+  it('sin partidos no hay titular de goles frente a xG', async () => {
+    const total = { ...ficha().total, jugados: 0, golesFavor: 0, xgFavor: 0, xgContra: 0 };
+    const { texto } = await abrir('/oviedo', { '/api/equipos/oviedo': ficha({ total }) });
+
+    expect(texto()).not.toContain('de lo esperado');
+    expect(texto()).not.toContain('Marca lo esperado');
+  });
+
+  it('la gráfica de evolución se pinta con un solo punto', async () => {
+    const { uno } = await abrir('/oviedo');
+
+    expect(uno('.evd')).toBeTruthy();
+    expect(uno('.evz').innerHTML).not.toContain('NaN');
+    expect(uno('.evz svg').getAttribute('aria-label')).toContain('empieza 1.º y va 1.º');
+  });
+
+  it('al mover el puntero por la gráfica cambia el día que se lee', async () => {
+    const { uno, contestar } = await abrir('/oviedo', {
+      '/api/equipos/oviedo/evolucion': evolucion({
+        puntos: [
+          { fecha: '2026-08-15', posicion: 9, jugados: 1, puntos: 1 },
+          { fecha: '2026-08-22', posicion: 4, jugados: 2, puntos: 4 },
+        ],
+      }),
+    });
+    const zona = uno('.evz');
+    zona.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+    expect(uno('.evl').textContent).toContain('22 ago 2026');
+
+    zona.dispatchEvent(new MouseEvent('pointermove', { clientX: 10 }));
+    await contestar();
+    expect(uno('.evl').textContent).toContain('15 ago 2026');
+    expect(uno('.evl').textContent).toContain('9.º');
+
+    zona.dispatchEvent(new MouseEvent('pointerleave'));
+    await contestar();
+    expect(uno('.evl').textContent).toContain('22 ago 2026');
+  });
+
+  describe('con el círculo de color animándose', () => {
+    beforeEach(() =>
+      vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+    afterEach(() => vi.unstubAllGlobals());
+
+    /** Animaciones de mentira en #tinta: se acaban cuando el test lo dice. */
+    function animar(tinta: HTMLElement) {
+      const vivas: { acabar: () => void; cancel: () => void }[] = [];
+      const hechas: unknown[] = [];
+      tinta.animate = ((fotogramas: unknown) => {
+        hechas.push(fotogramas);
+        let acabar!: () => void;
+        let cortar!: (e: Error) => void;
+        const finished = new Promise<void>((bien, mal) => {
+          acabar = bien;
+          cortar = mal;
+        });
+        finished.catch(() => undefined);
+        const animacion = {
+          finished,
+          acabar,
+          cancel: () => {
+            vivas.splice(vivas.indexOf(animacion), 1);
+            cortar(new Error('cancelada'));
+          },
+        };
+        vivas.push(animacion);
+        return animacion;
+      }) as unknown as HTMLElement['animate'];
+      tinta.getAnimations = () => [...vivas] as unknown as Animation[];
+      return { vivas, hechas };
     }
 
-    /** Contesta la recarga: la ficha del Oviedo como se indique y el resto igual que antes. */
-    function contestar(fichaOviedo: object | typeof FALLA) {
-      for (const peticion of http.match(() => true)) {
-        const url = peticion.request.url;
-        if (url === URL_FICHA && fichaOviedo === FALLA) {
-          peticion.flush('', { status: 502, statusText: 'Bad Gateway' });
-        } else if (url === URL_FICHA) {
-          peticion.flush(fichaOviedo as object);
-        } else if (url === '/api/estado') {
-          peticion.flush({ baseDatos: true, pgvector: '0.8.1' });
-        } else if (url.endsWith('/evolucion')) {
-          peticion.flush(evolucion());
-        } else if (url.includes('/clasificacion/')) {
-          peticion.flush(clasificacion('segunda'));
-        } else {
-          peticion.flush(ficha());
-        }
-      }
-    }
+    it('crece, cambia de página, se desvanece y se quita', async () => {
+      const { router, uno, contestar } = await abrir('/oviedo');
+      const { vivas, hechas } = animar(uno('#tinta'));
 
-    it('no vuelve a pedir nada antes de 5 minutos ni con la pestaña oculta', async () => {
-      await abrir();
+      uno('.sel a[href="/real-madrid"]').click();
+      await contestar();
+      expect(router.url).toBe('/oviedo');
+      expect(vivas).toHaveLength(1);
 
-      volver(4);
-      http.expectNone(() => true);
+      vivas[0].acabar();
+      await contestar();
+      expect(router.url).toBe('/real-madrid');
+      vivas.at(-1)!.acabar();
+      await contestar();
 
-      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-      volver(10);
-      http.expectNone(() => true);
+      expect(hechas).toHaveLength(2);
+      expect(vivas).toHaveLength(0);
     });
 
-    it('vuelve a pedir todo sin quitar lo que se veía y enseña lo nuevo', async () => {
-      const { fixture, uno, texto } = await abrir();
+    it('si mientras crece se abre un partido, manda el partido', async () => {
+      const { router, uno, contestar } = await abrir('/oviedo');
+      const { vivas, hechas } = animar(uno('#tinta'));
 
-      volver(5);
-      fixture.detectChanges();
-      expect(texto()).not.toContain('Cargando');
-      expect(texto()).not.toContain('comprobando');
-      expect(uno('app-ficha table')).toBeTruthy();
+      uno('.sel a[href="/real-madrid"]').click();
+      await contestar();
+      uno('.buf a').click();
+      await contestar();
 
-      contestar(ficha({ datos: datos({ antiguo: true }) }));
-      await fixture.whenStable();
-      expect(uno('app-ficha').textContent).toContain('Dato antiguo');
+      // Pasado el tope de la animación, el cambio pendiente sigue olvidado.
+      await new Promise((listo) => setTimeout(listo, 750));
+      await contestar();
 
-      volver(1);
-      http.expectNone(() => true);
+      expect(router.url).toBe('/oviedo/partido/oviedo/ejemplo-b');
+      expect(hechas).toHaveLength(1);
+      expect(vivas).toHaveLength(0);
     });
 
-    it('si la recarga falla lo dice y no da lo anterior por actualizado', async () => {
-      const { fixture, uno } = await abrir();
+    it('si mientras crece se va atrás, manda atrás', async () => {
+      const { router, uno, pulsar, contestar } = await abrir('/liga/segunda');
+      await pulsar(uno('.elige [aria-label=Anterior]'));
+      await router.navigateByUrl('/comparador');
+      await contestar();
+      const { vivas } = animar(uno('#tinta'));
 
-      volver(6);
-      contestar(FALLA);
-      await fixture.whenStable();
-      const oviedo = () => uno('[aria-labelledby="titulo-oviedo"] app-ficha').textContent;
+      uno('.sel a[href="/real-madrid"]').click();
+      await contestar();
+      TestBed.inject(Location).back();
+      await contestar();
 
-      expect(oviedo()).toContain('No se ha podido actualizar la ficha del equipo');
-      expect(oviedo()).toContain('sin actualizar: la última recarga falló');
-      expect(oviedo()).toContain('Comprobado el 16 ago 2026 a las 09:00');
-      expect(uno('app-ficha table')).toBeTruthy();
-
-      volver(6);
-      fixture.detectChanges();
-      expect(oviedo()).toContain('No se ha podido actualizar');
-
-      contestar(ficha());
-      await fixture.whenStable();
-      expect(oviedo()).not.toContain('No se ha podido');
-      expect(oviedo()).not.toContain('sin actualizar');
+      expect(router.url).toBe('/liga/segunda?ver=1');
+      expect(vivas).toHaveLength(0);
     });
   });
 });

@@ -1,0 +1,205 @@
+@if (ficha.valor(); as f) {
+  @if (ficha.fallo()) {
+    <div class="b">
+      <app-fallo
+        que="la ficha del equipo"
+        [conservado]="true"
+        [error]="ficha.fallo()"
+        (reintentar)="ficha.recargar()"
+      />
+    </div>
+  }
+  <section class="b hero">
+    <div>
+      <h1>
+        {{ nombre().primero }}
+        @if (nombre().resto) {
+          <br />{{ nombre().resto }}
+        }
+      </h1>
+      @if (f.datos.datosHasta !== null) {
+        <p class="lema">{{ frase() }}</p>
+      }
+      @if (tabla.fallo()) {
+        <app-fallo que="la clasificación" [error]="tabla.fallo()" (reintentar)="tabla.recargar()" />
+      }
+    </div>
+    <div class="pos">
+      <app-escudo [equipo]="f.equipo" [tam]="190" />
+      <div class="g">
+        <span class="oculto">Posición</span>
+        @if (f.posicion === null) {
+          <span>—</span>
+        } @else {
+          <span [appContar]="f.posicion" [ms]="500"></span><i>º</i>
+        }
+      </div>
+    </div>
+  </section>
+  <div class="b">
+    <app-origen [origen]="f.datos" [sinActualizar]="!!ficha.fallo()" />
+  </div>
+} @else if (ficha.fallo()) {
+  <div class="b">
+    <app-fallo que="la ficha del equipo" [error]="ficha.fallo()" (reintentar)="ficha.recargar()" />
+  </div>
+} @else {
+  <p class="b" role="status">Cargando la ficha…</p>
+}
+
+@if (lista.valor(); as l) {
+  @if (lista.fallo()) {
+    <div class="b">
+      <app-fallo
+        que="los partidos"
+        [conservado]="true"
+        [error]="lista.fallo()"
+        (reintentar)="lista.recargar()"
+      />
+      <app-origen [origen]="l.datos" [sinActualizar]="true" />
+    </div>
+  }
+  @if (l.partidos.length) {
+    <app-bufanda [partidos]="l.partidos" [equipoId]="equipoId()" />
+    <div class="b pie">
+      <span
+        >Cada franja es un partido, del primero al último. Pulsa una para abrir sus
+        estadísticas.</span
+      >
+      <span>V victoria · E empate · D derrota</span>
+    </div>
+    @if (evolucion.fallo()) {
+      <div class="b">
+        <app-fallo
+          que="la posición partido a partido"
+          [conservado]="!!evolucion.valor()"
+          [error]="evolucion.fallo()"
+          (reintentar)="evolucion.recargar()"
+        />
+      </div>
+    }
+    <app-campo
+      [partidos]="l.partidos"
+      [equipoId]="equipoId()"
+      [puntos]="evolucion.valor()?.puntos ?? []"
+      (abrir)="abrir($event)"
+    />
+  } @else if (l.datos.datosHasta === null) {
+    <p class="b">Todavía no hay datos de partidos.</p>
+  } @else {
+    <p class="b">Todavía no ha jugado.</p>
+  }
+} @else if (lista.fallo()) {
+  <div class="b">
+    <app-fallo que="los partidos" [error]="lista.fallo()" (reintentar)="lista.recargar()" />
+  </div>
+} @else {
+  <p class="b" role="status">Cargando los partidos…</p>
+}
+
+@if (ficha.valor(); as f) {
+  @if (f.datos.datosHasta !== null) {
+    <section class="b cifras" aria-label="Cifras de la temporada">
+      @for (c of cifras(); track c.que) {
+        <div>
+          <div class="g" [appContar]="c.n"></div>
+          <p>
+            <b>{{ c.que }}</b><br />{{ c.mas }}
+          </p>
+        </div>
+      }
+    </section>
+
+    @if (f.total.jugados) {
+      <section class="b xg">
+        @if (esperados(); as x) {
+          <h2>{{ x.titulo }}</h2>
+          <p>
+            El xG (goles esperados) mide lo que valían las ocasiones. Comparado con los goles, dice
+            si un equipo marca más o menos de lo que genera.
+          </p>
+          <div class="duo">
+            @for (lado of x.lados; track lado.titulo) {
+              <div>
+                <h3>{{ lado.titulo }}</h3>
+                @for (b of lado.barras; track b.nombre) {
+                  <div class="bar" [class.x]="b.x" [style.--w]="b.ancho">
+                    <span
+                      >{{ b.nombre }}<span>{{ b.valor }}</span></span
+                    ><i></i>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <h2>Goles frente a xG</h2>
+          <p>Falta el dato de xG (goles esperados) en algún partido.</p>
+        }
+      </section>
+    }
+
+    <section class="b bloque">
+      <h2>Casa y fuera</h2>
+      <table>
+        <caption class="oculto">
+          Temporada de
+          {{
+            f.equipo.nombre
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Cifra</th>
+            <th scope="col" class="num">Total</th>
+            <th scope="col" class="num">Casa</th>
+            <th scope="col" class="num">Fuera</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of filasResumen; track fila.nombre) {
+            <tr>
+              <th scope="row">{{ fila.nombre }}</th>
+              <td class="num">{{ fila.valor(f.total) }}</td>
+              <td class="num">{{ fila.valor(f.casa) }}</td>
+              <td class="num">{{ fila.valor(f.fuera) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+}
+
+<section class="b xg">
+  <app-evolucion [evolucion]="evolucion" />
+</section>
+
+@if (ficha.valor(); as f) {
+  @let c = f.calendario;
+  <section class="b bloque">
+    <h2>Lo siguiente</h2>
+    @if (c.proximo; as p) {
+      <div class="prox">
+        <app-escudo [equipo]="p.local" [tam]="92" />
+        <b>{{ p.local.nombre }}<br />{{ p.visitante.nombre }}</b>
+        <app-escudo [equipo]="p.visitante" [tam]="92" />
+      </div>
+      <p>{{ diaSemana(p.inicio) }}, a las {{ hora(p.inicio) }}</p>
+    } @else {
+      <p>No se conoce el próximo partido de liga.</p>
+    }
+    <app-origen [origen]="c" [sinActualizar]="!!ficha.fallo()" />
+    @if (c.sinResultado.length) {
+      <h3>Partidos sin resultado</h3>
+      <p>Su hora ya pasó: puede faltar el dato o haberse aplazado.</p>
+      <ul>
+        @for (p of c.sinResultado; track p.inicio + p.local.id) {
+          <li>{{ p.local.nombre }} – {{ p.visitante.nombre }} · {{ fechaHora(p.inicio) }}</li>
+        }
+      </ul>
+    }
+  </section>
+}
+
+<router-outlet />

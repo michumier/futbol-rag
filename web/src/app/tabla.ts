@@ -1,5 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { Clasificacion, Liga } from './api';
+import { Cambio } from './cambio';
 import { Escudo } from './escudo';
 import { Fallo } from './fallo';
 import { conSigno } from './formato';
@@ -49,10 +50,19 @@ import { recursoVivo } from './recurso';
             </thead>
             <tbody>
               @for (f of t.equipos; track f.equipo.id) {
-                <tr [class.seguido]="f.equipo.id === destacado()">
+                <tr [class.seguido]="seguido(f.equipo.id)">
                   <td class="num">{{ f.posicion }}</td>
                   <th scope="row">
-                    <app-escudo [equipo]="f.equipo" /> {{ f.equipo.nombre }}
+                    <app-escudo [equipo]="f.equipo" />
+                    @if (seguido(f.equipo.id)) {
+                      <a
+                        [href]="'/' + f.equipo.id"
+                        (click)="cambio.ir($event, '/' + f.equipo.id)"
+                        >{{ f.equipo.nombre }}</a
+                      >
+                    } @else {
+                      {{ f.equipo.nombre }}
+                    }
                     @if (f.desempatePendiente) {
                       <span aria-hidden="true">*</span>
                       <span class="oculto">(desempate pendiente)</span>
@@ -88,7 +98,11 @@ import { recursoVivo } from './recurso';
 })
 export class Tabla {
   readonly liga = input.required<Liga>();
-  readonly destacado = input.required<string>();
+
+  protected readonly cambio = inject(Cambio);
+  protected seguido(id: string): boolean {
+    return id === 'oviedo' || id === 'real-madrid';
+  }
 
   protected readonly tabla = recursoVivo<Clasificacion>(() => `/api/clasificacion/${this.liga()}`);
   protected readonly nombre = computed(() => (this.liga() === 'primera' ? 'Primera' : 'Segunda'));

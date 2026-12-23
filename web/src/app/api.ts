@@ -58,8 +58,15 @@ export interface LadoPartido {
   rojas: number | null;
 }
 
+export interface Media {
+  xg: number | null;
+  tiros: number | null;
+  tirosPuerta: number | null;
+  corners: number | null;
+}
+
 export interface PartidoJugado {
-  resultado: 'V' | 'E' | 'D';
+  jornada: number | null;
   inicio: string;
   local: LadoPartido;
   visitante: LadoPartido;
@@ -90,7 +97,7 @@ export interface FichaEquipo {
   total: Resumen;
   casa: Resumen;
   fuera: Resumen;
-  ultimosPartidos: PartidoJugado[];
+  media: Media;
   calendario: Calendario;
 }
 
@@ -107,4 +114,79 @@ export interface Evolucion {
   temporada: string;
   datos: Datos;
   puntos: PuntoEvolucion[];
+}
+
+export interface ListaPartidos {
+  liga: Liga;
+  temporada: string;
+  datos: Datos;
+  partidos: PartidoJugado[];
+}
+
+export interface LadoFicha {
+  cifras: LadoPartido;
+  posicionAntes: number | null;
+  posicionDespues: number;
+  media: Media;
+}
+
+export type EstadoDetalle = 'disponible' | 'pendiente' | 'no-disponible';
+
+export interface Persona {
+  id: number | null;
+  nombre: string;
+}
+
+export interface Evento {
+  minuto: string;
+  lado: 'local' | 'visitante';
+  tipo:
+    | 'gol'
+    | 'penalti'
+    | 'propia'
+    | 'penalti-fallado'
+    | 'gol-anulado'
+    | 'amarilla'
+    | 'roja'
+    | 'cambio';
+  jugador: Persona;
+  asistencia: Persona | null;
+  entra: Persona | null;
+}
+
+export interface Jugador {
+  id: number | null;
+  nombre: string;
+  dorsal: number | null;
+}
+
+export interface Alineacion {
+  sistema: string | null;
+  titulares: Jugador[][];
+  banquillo: Jugador[];
+}
+
+export interface Alineaciones {
+  estado: EstadoDetalle;
+  local: Alineacion | null;
+  visitante: Alineacion | null;
+}
+
+export interface Detalle {
+  fuente: 'Highlightly';
+  consultado: string | null;
+  cronologia: { estado: EstadoDetalle; faltanTarjetas: boolean; eventos: Evento[] };
+  alineaciones: Alineaciones;
+}
+
+export interface FichaPartido {
+  liga: Liga;
+  temporada: string;
+  jornada: number | null;
+  inicio: string;
+  estadio: string | null;
+  datos: Datos;
+  local: LadoFicha;
+  visitante: LadoFicha;
+  detalle: Detalle;
 }

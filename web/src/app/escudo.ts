@@ -7,13 +7,20 @@ import { Equipo } from './api';
   template: `
     @if (equipo().escudo; as url) {
       @if (!roto()) {
-        <img [src]="url" alt="" width="20" height="20" (error)="roto.set(true)" />
+        <img
+          [src]="url"
+          alt=""
+          [attr.width]="tam()"
+          [attr.height]="tam()"
+          (error)="roto.set(true)"
+        />
       }
     }
   `,
 })
 export class Escudo {
   readonly equipo = input.required<Equipo>();
+  readonly tam = input(20);
   protected readonly roto = linkedSignal({
     source: () => this.equipo().escudo,
     computation: () => false,

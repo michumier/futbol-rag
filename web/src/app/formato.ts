@@ -47,3 +47,32 @@ export const cifra = (n: number | null): string => (n === null ? '—' : String(
 export const xg = (n: number | null): string => (n === null ? '—' : decimales.format(n));
 
 export const conSigno = (n: number): string => (n > 0 ? `+${n}` : String(n));
+
+export function num(n: number | null, d = 0): string {
+  if (n === null) return '—';
+  return n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+const isoMadrid = new Intl.DateTimeFormat('en-CA', {
+  timeZone: MADRID,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+const diaCortoMadrid = new Intl.DateTimeFormat('es-ES', {
+  timeZone: MADRID,
+  day: 'numeric',
+  month: 'short',
+});
+const diaSemanaMadrid = new Intl.DateTimeFormat('es-ES', {
+  timeZone: MADRID,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+/** El día de Madrid de un instante, como AAAA-MM-DD. */
+export const diaIso = (instante: string): string => isoMadrid.format(new Date(instante));
+export const diaCorto = (instante: string): string => diaCortoMadrid.format(new Date(instante));
+export const diaSemana = (instante: string): string => diaSemanaMadrid.format(new Date(instante));
+export const hora = (instante: string): string => horaMadrid.format(new Date(instante));

@@ -1,0 +1,134 @@
+@let m = marca();
+@let d = dibujo();
+<section class="temp">
+  <div class="b tcab">
+    <h2>Partido a partido</h2>
+    <div class="marc">
+      <p>{{ m.contador }}</p>
+      <p class="m">{{ m.cruce }}</p>
+      <dl>
+        <div>
+          <dt>Posición</dt>
+          <dd>{{ m.posicion }}</dd>
+        </div>
+        <div>
+          <dt>Puntos</dt>
+          <dd>{{ m.puntos }}</dd>
+        </div>
+        <div>
+          <dt>Goles</dt>
+          <dd>{{ m.goles }}</dd>
+        </div>
+        <div>
+          <dt>xG</dt>
+          <dd>{{ m.xg }}</dd>
+        </div>
+      </dl>
+      <button type="button" (click)="verEstadisticas()">Ver estadísticas del partido</button>
+    </div>
+  </div>
+  <svg
+    #svg
+    class="campo"
+    role="group"
+    aria-label="Partidos de la temporada sobre el campo"
+    [attr.viewBox]="d.vista"
+    [style.height.px]="d.h"
+  >
+    <svg:path [attr.d]="d.grada" fill="var(--gr)" />
+    @for (c of d.publico; track $index) {
+      <svg:circle [attr.cx]="c.x" [attr.cy]="c.y" r="2.2" [attr.fill]="c.color" opacity=".6" />
+    }
+    @for (f of d.franjas; track $index) {
+      <svg:polygon [attr.points]="f.puntos" [attr.fill]="f.color" />
+    }
+    <svg:g fill="none" stroke="var(--t)" stroke-opacity=".5" stroke-width="2">
+      @for (l of d.lineas; track $index) {
+        <svg:polygon [attr.points]="l" />
+      }
+      <svg:path [attr.d]="d.medio" />
+      <svg:ellipse
+        [attr.cx]="d.circulo.x"
+        [attr.cy]="d.circulo.y"
+        [attr.rx]="d.circulo.rx"
+        [attr.ry]="d.circulo.ry"
+      />
+    </svg:g>
+    @for (j of d.jugadas; track j.rival + j.i) {
+      <svg:g
+        class="par"
+        tabindex="0"
+        role="button"
+        [class.sel]="j.i === k() - 1"
+        [class.off]="j.i >= vistos()"
+        [attr.data-i]="j.i"
+        [attr.aria-label]="j.texto"
+        (click)="pulsar(j.i)"
+        (pointerenter)="encima($event, j.i)"
+        (keydown.enter)="pulsar(j.i, $event)"
+        (keydown.space)="pulsar(j.i, $event)"
+      >
+        <svg:rect
+          [attr.x]="j.toque.x"
+          [attr.y]="j.toque.y"
+          [attr.width]="j.toque.w"
+          [attr.height]="j.toque.h"
+          fill="#0000"
+        />
+        <svg:ellipse
+          class="so"
+          [attr.cx]="j.x"
+          [attr.cy]="j.y"
+          [attr.rx]="j.a * 1.35"
+          [attr.ry]="j.a * 0.5"
+        />
+        @if (j.alto !== null) {
+          <svg:rect
+            class="haz"
+            [attr.x]="j.x - j.a * 0.62"
+            [attr.y]="j.y - j.alto"
+            [attr.width]="j.a * 1.24"
+            [attr.height]="j.alto"
+            rx="3"
+          />
+        }
+        <svg:g class="bal">
+          <svg:circle
+            [attr.cx]="j.x"
+            [attr.cy]="j.yb"
+            [attr.r]="j.br"
+            fill="#fff"
+            stroke="#1d1238"
+            stroke-width="2"
+          />
+          <svg:path [attr.d]="j.pico" fill="#1d1238" />
+        </svg:g>
+      </svg:g>
+    }
+    @for (r of d.rotulos; track r.texto) {
+      <svg:text [attr.x]="r.x" [attr.y]="r.y" fill="var(--t)" font-size="14" font-weight="600">
+        {{ r.texto }}
+      </svg:text>
+    }
+  </svg>
+  <div class="b">
+    <div class="ctl">
+      <button type="button" (click)="alternar()">
+        {{ jugando() ? 'Parar' : 'Ver la temporada' }}
+      </button>
+      <input
+        type="range"
+        min="1"
+        aria-label="Partido"
+        [max]="partidos().length"
+        [value]="k()"
+        (input)="mover($any($event.target).value)"
+      />
+    </div>
+    <p class="ley">
+      <span><i></i>Barra: goles esperados (xG)</span>
+      <span><i class="o"></i>Balón: goles marcados</span>
+      <span>Balón por encima de la barra: marcó más de lo que generó</span>
+    </p>
+  </div>
+</section>
