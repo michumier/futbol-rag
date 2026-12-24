@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FORMATOS, campo, contiene, fiel, filasDeGoles, redaccion, salida } from './medidas.mjs';
+import { distancia, racha, FORMATOS, campo, contiene, fiel, filasDeGoles, redaccion, salida } from './medidas.mjs';
 
 test('un campo que no existe es un error y solo null se salta', () => {
   const api = { casa: { golesFavor: 0 }, calendario: { proximo: null }, partidos: [], puntos: [] };
@@ -92,4 +92,23 @@ test('una comparación nuestra se comprueba contra los datos', () => {
 test('decir quién va primero vale si lo es', () => {
   assert.deepEqual(redaccion('El líder de la tabla es el FC Barcelona.', [{ ...cifras[0] }]), []);
   assert.deepEqual(redaccion('El Atlético de Madrid lidera la tabla.', comparacion), ['comparación']);
+});
+
+test('la distancia es con el puesto que cuenta', () => {
+  const tabla = Array.from({ length: 22 }, (_, i) => ({ equipo: { id: `e${i + 1}` }, puntos: 100 - i * i }));
+  assert.equal(distancia(tabla, 'e7', 'playoff'), '11 puntos');
+  assert.equal(distancia(tabla, 'e6', 'playoff'), '11 puntos');
+  assert.equal(distancia(tabla, 'e18', 'descenso'), '35 puntos');
+  assert.equal(distancia(tabla, 'e19', 'descenso'), '35 puntos');
+  assert.equal(distancia(tabla, 'e1', 'lider'), '1 punto');
+});
+
+test('la racha se corta en la última derrota', () => {
+  const partido = (local, visitante) => ({
+    local: { equipo: { id: 'a' }, goles: local },
+    visitante: { equipo: { id: 'b' }, goles: visitante },
+  });
+  const partidos = [partido(0, 1), partido(1, 1), partido(2, 0)];
+  assert.equal(racha(partidos, 'a'), '2 partidos');
+  assert.equal(racha(partidos, 'b'), 'perdió su último partido');
 });

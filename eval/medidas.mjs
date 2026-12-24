@@ -41,6 +41,28 @@ export const FORMATOS = {
   },
 };
 
+/** Lo que hay que oír de la distancia a una zona, según el puesto que cuenta: «6 puntos». */
+export function distancia(equipos, id, zona) {
+  const yo = equipos.findIndex((f) => f.equipo.id === id) + 1;
+  const bajan = equipos.length === 22 ? 4 : 3;
+  const otro = zona === 'descenso'
+    ? equipos.length - bajan + (yo > equipos.length - bajan ? 0 : 1)
+    : { lider: 1, ascenso: 2, playoff: 6 }[zona] + (yo <= { lider: 1, ascenso: 2, playoff: 6 }[zona] ? 1 : 0);
+  const puntos = Math.abs(equipos[yo - 1].puntos - equipos[otro - 1].puntos);
+  return puntos === 0 ? 'igualado a puntos' : FORMATOS.puntos(puntos);
+}
+
+/** Lo que hay que oír de los partidos seguidos sin perder. */
+export function racha(partidos, id) {
+  let sinPerder = 0;
+  for (const p of [...partidos].reverse()) {
+    const [suyo, otro] = p.local.equipo.id === id ? [p.local, p.visitante] : [p.visitante, p.local];
+    if (suyo.goles < otro.goles) break;
+    sinPerder++;
+  }
+  return sinPerder === 0 ? 'perdió su último partido' : cuantos(sinPerder, 'partido', 'partidos');
+}
+
 /** Un valor entero: una fecha, un marcador o un número con su unidad. */
 const VALOR =
   /\d{1,2} de \p{L}+ de \d{4}(?: a las \d{1,2}:\d{2})?|\d+-\d+|\d+(?:,\d+)?(?:\.º| (?:goles esperados|tiros a puerta|goles|gol|puntos|punto|partidos|partido|tiros|tiro|córners|córner|faltas|falta|amarillas|amarilla|rojas|roja)(?!\p{L}))?/gu;
@@ -108,6 +130,8 @@ function comparaBien(clausula, consultas) {
     .replace(/(mejor|peor) puesto/gi, '')
     .replace(/últim[oa]s? (partidos?|encuentros?|resultados?|jornadas?)/gi, '');
   if (!COMPARA.test(resto)) return true;
+  // Los goleadores los escribimos nosotros; el número lo comprueba «cifras».
+  if (/máximos? goleador/i.test(resto)) return consultas.some((c) => c.herramienta === 'goleadores');
   // Decir quién va primero vale, si la frase nombra a un primero.
   if (/(?<!\p{L})(líder|lidera|encabeza)(?!\p{L})/iu.test(resto)) {
     const primeros = consultas.flatMap((c) =>

@@ -9,6 +9,9 @@ const FALLOS = { 'falso-401': 401, 'falso-429': 429, 'falso-404': 404 };
 
 /** Los huecos {rival} y {sede} de una pregunta se sacan de la que ha llegado. */
 function buscar(pregunta) {
+  // Al pulsar un equipo llega la pregunta entera: esa sí va por su camino.
+  const pulsada = casos.find((c) => c.tras === pregunta);
+  if (pulsada) return { caso: { ...pulsada, falso: undefined } };
   for (const caso of casos) {
     const patron = caso.turnos.at(-1)
       .replace(/[.*+?^$()|[\]\\]/g, '\\$&')
@@ -24,7 +27,7 @@ function buscar(pregunta) {
 function elegir(pregunta) {
   const { caso, rival, sede } = buscar(pregunta);
   if (!caso) return [];
-  if ('falso' in caso) return caso.falso ? [caso.falso] : [];
+  if (caso.falso !== undefined) return caso.falso ? [caso.falso] : [];
   const extra = rival ? { rival, sede: sede === 'fuera' ? 'fuera' : 'casa' } : {};
   if (caso.datos) extra.datos = caso.datos;
   return (caso.caminos?.[0] ?? []).map((l) => ({ ...l, parametros: { ...l.parametros, ...extra } }));

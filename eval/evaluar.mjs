@@ -5,9 +5,12 @@
 import { readFileSync } from 'node:fs';
 import { setTimeout as esperar } from 'node:timers/promises';
 
-import { FORMATOS, campo, contiene, fiel, filasDeGoles, redaccion, salida } from './medidas.mjs';
+import { FORMATOS, campo, contiene, distancia, fiel, filasDeGoles, racha, redaccion, salida } from './medidas.mjs';
 
 const BASE = process.env.BASE_URL ?? 'http://web:8080';
+/** Si las respuestas salen de una grabación, se le pregunta si alguna faltaba. */
+const GRABADORA = process.env.GRABADORA;
+const PAUSA = Number(process.env.PAUSA ?? 3000);
 const elegidos = (process.env.CASOS ?? '').split(',').filter(Boolean);
 const todos = JSON.parse(readFileSync(new URL('./ajuste.json', import.meta.url), 'utf8'));
 const casos = todos.filter((c) => !elegidos.length || elegidos.includes(c.id));
@@ -28,12 +31,43 @@ async function api(ruta) {
 async function esperado(caso) {
   const valores = [];
   for (const e of caso.esperado ?? []) {
+    if (e.distancia) {
+      valores.push(distancia((await api(e.api)).equipos, e.distancia.equipo, e.distancia.zona));
+      continue;
+    }
+    if (e.racha) {
+      valores.push(racha((await api(`/api/equipos/${e.racha}/partidos`)).partidos, e.racha));
+      continue;
+    }
+    if (e.goleador) {
+      const tope = await maximoGoleador(e.goleador);
+      if (tope === null) return null;
+      valores.push(FORMATOS.goles(tope));
+      continue;
+    }
     let valor = campo(await api(e.api), e.campo);
     if (e.calculo && valor !== null) valor = Math[e.calculo](...valor);
     if (valor === null) return null;
     valores.push(FORMATOS[e.formato](valor));
   }
   return valores;
+}
+
+/** Los goles de quien más lleva, contados aquí partido a partido; null si falta alguno. */
+async function maximoGoleador(equipo) {
+  const cuentas = new Map();
+  for (const p of (await api(`/api/equipos/${equipo}/partidos`)).partidos) {
+    const lado = p.local.equipo.id === equipo ? 'local' : 'visitante';
+    if (p[lado].goles === 0) continue;
+    const ficha = await api(`/api/partidos/${p.local.equipo.id}/${p.visitante.equipo.id}`);
+    if (ficha.detalle.cronologia.estado !== 'disponible') return null;
+    for (const e of ficha.detalle.cronologia.eventos) {
+      if (e.lado !== lado || !['gol', 'penalti'].includes(e.tipo)) continue;
+      const quien = e.jugador.id ?? e.jugador.nombre;
+      cuentas.set(quien, (cuentas.get(quien) ?? 0) + 1);
+    }
+  }
+  return cuentas.size ? Math.max(...cuentas.values()) : null;
 }
 
 /**
@@ -78,7 +112,7 @@ async function preguntar(pregunta, equipo, historial) {
     const datos = JSON.parse(bloque.match(/^data: ?(.*)$/m)[1]);
     if (nombre === 'texto') r.texto.push(datos.texto);
     if (nombre === 'fuentes') r.consultas = datos.consultas;
-    if (nombre === 'fin') Object.assign(r, { resultado: datos.resultado, modelo: datos.modelo });
+    if (nombre === 'fin') Object.assign(r, datos);
     if (nombre === 'error') r.error = datos.codigo;
   }
   r.texto = r.texto.join(' ');
@@ -137,14 +171,30 @@ for (let caso of casos) {
     const historial = [];
     let r;
     let empezado;
-    for (const pregunta of caso.turnos) {
-      await esperar(3000);
+    const turnos = [...caso.turnos];
+    for (const pregunta of turnos) {
+      await esperar(PAUSA);
       empezado = Date.now();
       r = await preguntar(pregunta, caso.pagina, historial.slice(-4));
       cuotas = r.error === 'cuota' ? cuotas + 1 : 0;
       if (r.error) break;
       const consultas = r.consultas.map(({ herramienta, parametros }) => ({ herramienta, parametros }));
       historial.push({ pregunta, consultas });
+      // Como pulsar el botón de un equipo: se manda lo que diga el servidor.
+      if (caso.pulsar && turnos.length === caso.turnos.length) {
+        const siguiente = r.preguntas[r.opciones.indexOf(caso.pulsar)];
+        if (siguiente !== caso.tras) {
+          fallos.push(`al pulsar se pregunta «${siguiente}»`);
+          break;
+        }
+        turnos.push(siguiente);
+      }
+    }
+    const avisos = GRABADORA ? await (await fetch(`${GRABADORA}/avisos`)).json() : [];
+    if (avisos.length) {
+      saltados++;
+      console.log(`SALTADO ${caso.id}: ${[...new Set(avisos)].join(', ')}`);
+      continue;
     }
     const segundos = ((Date.now() - empezado) / 1000).toFixed(1);
     linea += ` (${r.modelo ?? '-'}, ${segundos} s) ${r.error ? `error ${r.error}` : r.resultado}`;

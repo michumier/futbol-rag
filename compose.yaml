@@ -58,6 +58,18 @@ services:
     volumes:
       - ./eval:/eval:ro
 
+  # Entre la API y el modelo: guarda lo que contesta el de verdad, o repite lo guardado sin gastar cuota.
+  grabadora:
+    image: node:24-alpine
+    profiles: [eval]
+    command: ["node", "/eval/grabadora.mjs"]
+    environment:
+      MODO: ${GRABADORA_MODO:-repetir}
+      DESTINO: ${GRABADORA_DESTINO:-https://integrate.api.nvidia.com/v1}
+    volumes:
+      - ./eval:/eval:ro
+      - ./grabaciones:/grabaciones
+
   eval:
     image: node:24-alpine
     profiles: [eval]
@@ -65,6 +77,8 @@ services:
     environment:
       BASE_URL: http://web:8080
       CASOS: ${CASOS:-}
+      GRABADORA: ${GRABADORA:-}
+      PAUSA: ${PAUSA:-3000}
     volumes:
       - ./eval:/eval:ro
 

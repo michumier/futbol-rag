@@ -2,6 +2,8 @@
 .env.*
 !.env.example
 node_modules/
+# Respuestas del modelo guardadas al evaluar
+/grabaciones/
 target/
 dist/
 .angular/
