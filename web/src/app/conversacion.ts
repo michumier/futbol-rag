@@ -5,7 +5,7 @@ import { EventoFlujo, leerFlujo } from './flujo';
 export const SIN_CLAVE =
   'El chat no está configurado: falta la clave de NVIDIA. El resto de la web funciona igual.';
 export const SOLO_DATOS = 'No he podido redactar la respuesta. Estos son los datos:';
-export const CORTADA = 'He parado aquí: lo que seguía no era de fiar.';
+export const CORTADA = 'La respuesta se ha cortado aquí. Los datos completos están debajo.';
 
 export interface Turno {
   id: number;
