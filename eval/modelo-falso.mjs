@@ -42,7 +42,7 @@ function copiar(mensaje) {
     if (siguiente.length > 598) break;
     frase = siguiente;
   }
-  return frase ? `${frase}.` : 'Se enseña debajo.';
+  return frase ? `${frase}.` : '¡Hola! ¿En qué puedo ayudarte?';
 }
 
 /** Las frases falsas que dio el modelo real, con los huecos que haya. */

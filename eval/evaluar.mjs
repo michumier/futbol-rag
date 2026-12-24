@@ -35,6 +35,14 @@ async function esperado(caso) {
       valores.push(distancia((await api(e.api)).equipos, e.distancia.equipo, e.distancia.zona));
       continue;
     }
+    if (e.ultimoEntre) {
+      const [uno, otro] = e.ultimoEntre;
+      const { partidos } = await api(`/api/equipos/${uno}/partidos`);
+      const suyo = partidos.findLast((p) => [p.local.equipo.id, p.visitante.equipo.id].includes(otro));
+      if (!suyo) return null;
+      valores.push(FORMATOS.marcador(suyo));
+      continue;
+    }
     if (e.racha) {
       valores.push(racha((await api(`/api/equipos/${e.racha}/partidos`)).partidos, e.racha));
       continue;
