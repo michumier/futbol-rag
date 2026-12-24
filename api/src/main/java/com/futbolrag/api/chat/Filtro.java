@@ -388,7 +388,15 @@ class Filtro {
 				return null;
 			}
 			if (sitios.length == 0) {
-				return "dijiste en casa o fuera sin ningún dato";
+				List<String> partido = unicoPartido();
+				for (var marca : marcas.entrySet()) {
+					Nombres.Mencion quien = partido == null ? null : sujetoDe(marca.getKey());
+					// Sin dato al lado vale si se sabe de qué partido se habla y es verdad.
+					if (quien == null || !quien.ids().equals(List.of(partido.get(marca.getValue().equals("casa") ? 0 : 1)))) {
+						return "dijiste en casa o fuera sin ningún dato";
+					}
+				}
+				return null;
 			}
 			for (int i = 0; i < sitios.length; i++) {
 				String clave = usados.get(i);
@@ -429,6 +437,13 @@ class Filtro {
 				}
 			}
 			return null;
+		}
+
+		/** El local y el visitante, si los datos son de un solo partido. */
+		private List<String> unicoPartido() {
+			Set<List<String>> partidos = new HashSet<>();
+			hechos.duenos().values().stream().filter(d -> d.size() == 2).forEach(partidos::add);
+			return partidos.size() == 1 ? partidos.iterator().next() : null;
 		}
 
 		private void marcar(Pattern patron, char[] texto, List<Integer> comienzos, String lugar,
@@ -626,7 +641,8 @@ class Filtro {
 		if (limpio.isEmpty() || Character.isLowerCase(limpio.charAt(0))) {
 			return false;
 		}
-		if (!nombres.menciones(texto).exactas().isEmpty()) {
+		// Si los datos son de un solo equipo no hace falta repetirlo: «Ha marcado…» es de él.
+		if (equipos.size() == 1 || !nombres.menciones(texto).exactas().isEmpty()) {
 			return true;
 		}
 		return Character.isUpperCase(limpio.charAt(0))

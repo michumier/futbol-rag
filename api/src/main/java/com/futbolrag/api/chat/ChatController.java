@@ -233,6 +233,7 @@ class ChatController {
 			for (Llamada llamada : turno.consultas()) {
 				Llamada limpia = llamada == null ? null
 						: herramientas.validar(llamada.herramienta(), llamada.parametros())
+							.filter(l -> !Charla.es(l))
 							.filter(herramientas::completa)
 							.filter(l -> Herramientas.DE_EQUIPO.stream()
 								.map(l.parametros()::get)

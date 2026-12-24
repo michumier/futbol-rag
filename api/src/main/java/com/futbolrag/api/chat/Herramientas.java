@@ -970,6 +970,7 @@ class Herramientas {
 			return aviso;
 		}
 		int antes = hoja.datos.size();
+		Map<String, Map<String, Integer>> marcaron = new LinkedHashMap<>(); // equipo → jugador → goles
 		for (var evento : cronologia.eventos()) {
 			String tipo = switch (evento.tipo()) {
 				case "gol" -> "";
@@ -980,13 +981,32 @@ class Herramientas {
 			if (tipo != null) {
 				Equipo equipo = (evento.lado().equals("local") ? partido.local() : partido.visitante()).cifras().equipo();
 				hoja.dato("Minuto " + evento.minuto() + " · " + equipo.nombre(), evento.jugador().nombre() + tipo);
+				marcaron.computeIfAbsent(el(equipo), e -> new LinkedHashMap<>())
+					.merge(evento.jugador().nombre() + tipo, 1, Integer::sum);
 			}
 		}
 		if (hoja.datos.size() == antes) {
 			hoja.dato("Goles", "No hubo goles");
 			return "No hubo goles.";
 		}
-		return "Los goleadores se enseñan debajo.";
+		return "Goles: " + String.join("; ", marcaron.entrySet()
+			.stream()
+			.map(e -> "para " + e.getKey() + ", " + enumerados(e.getValue()
+				.entrySet()
+				.stream()
+				.map(j -> j.getKey() + switch (j.getValue()) {
+					case 1 -> "";
+					case 2 -> " (dos goles)";
+					case 3 -> " (tres goles)";
+					default -> " (varios goles)";
+				})
+				.toList()))
+			.toList()) + ".";
+	}
+
+	private static String enumerados(List<String> cosas) {
+		int ultima = cosas.size() - 1;
+		return ultima == 0 ? cosas.get(0) : String.join(", ", cosas.subList(0, ultima)) + " y " + cosas.get(ultima);
 	}
 
 	private static String alineaciones(Hoja hoja, FichaPartido partido) {

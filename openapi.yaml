@@ -546,7 +546,7 @@ components:
           type: string
           enum: [respondida, solo-datos, cortada, aclarar, sin-datos]
           description: |
-            `respondida`: completa. `solo-datos`: los datos están en `fuentes`, pero no hay redacción
+            `respondida`: completa; sin `fuentes` si es charla (un saludo). `solo-datos`: los datos están en `fuentes`, pero no hay redacción
             de fiar. `cortada`: se paró después de enseñar algo; lo enseñado vale. `aclarar`: falta
             saber qué equipo. `sin-datos`: no lo sabe.
         opciones:

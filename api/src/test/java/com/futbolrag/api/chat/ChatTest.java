@@ -297,7 +297,7 @@ class ChatTest {
 		assertThat(r.evento("fin").path("modelo").stringValue()).isEqualTo("principal");
 		assertThat(modelo.declaradas).extracting(Modelo.Herramienta::nombre)
 			.containsExactly("clasificacion", "cifras_equipo", "evolucion", "distancia", "racha", "goleadores",
-					"partidos_equipo", "ficha_partido", "comparar");
+					"partidos_equipo", "ficha_partido", "comparar", "conversar");
 	}
 
 	/** Lo más importante: en las seis herramientas, al modelo no le llega ninguna cifra, fecha ni jugador. */
@@ -547,6 +547,17 @@ class ChatTest {
 		assertThat(r.texto()).isEqualTo("El Real Alfa va bien.");
 		assertThat(r.resultado()).isEqualTo("cortada");
 		assertThat(modelo.redactadas).hasSize(1);
+	}
+
+	@Test
+	void conUnDatoYaEnseñadoLaFraseMalaSoloSeCalla() {
+		eligeGoles();
+		redacta("El Real Alfa lleva {ch-alfa.casa.goles_favor} en casa. ", "Lleva 99 más. ");
+
+		Respuesta r = goles();
+
+		assertThat(r.texto()).isEqualTo("El Real Alfa lleva 7 goles en casa.");
+		assertThat(r.resultado()).isEqualTo("respondida");
 	}
 
 	@Test
@@ -857,6 +868,28 @@ class ChatTest {
 		JsonNode consulta = r.evento("fuentes").path("consultas").get(0);
 		assertThat(consulta.path("herramienta").stringValue()).isEqualTo("cifras_equipo");
 		assertThat(consulta.path("parametros").path("equipo").stringValue()).isEqualTo("ch-alfa");
+	}
+
+	@Test
+	void unSaludoLoContestaElModeloSinDatos() {
+		elige(pedida("conversar", "motivo", "saludo"));
+		redacta("¡Hola! ¿En qué", " puedo ayudarte?");
+		Respuesta r = preguntar("hola");
+		assertThat(r.nombres()).containsExactly("texto", "fin");
+		assertThat(r.texto()).isEqualTo("¡Hola! ¿En qué puedo ayudarte?");
+		assertThat(r.resultado()).isEqualTo("respondida");
+
+		// Si cuela un dato, la frase es nuestra.
+		elige(pedida("conversar", "motivo", "saludo"));
+		redacta("¡Hola! El Real Alfa va líder.");
+		assertThat(preguntar("hola").texto()).isEqualTo(Charla.nuestra("saludo"));
+
+		elige(pedida("conversar", "motivo", "otro_tema"));
+		int antes = modelo.redactadas.size();
+		Respuesta otro = preguntar("¿Quién ganó las elecciones?");
+		assertThat(otro.texto()).isEqualTo(Charla.OTRO_TEMA);
+		assertThat(otro.resultado()).isEqualTo("sin-datos");
+		assertThat(modelo.redactadas).hasSize(antes);
 	}
 
 	/** Pasó con el modelo real: pidió una tabla, sin equipo, y se saltaba la pregunta. */

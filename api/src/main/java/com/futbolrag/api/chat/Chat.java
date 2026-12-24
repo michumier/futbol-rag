@@ -92,8 +92,8 @@ class Chat {
 	/** «2024-25» o «24/25»; «2-1» es un marcador. */
 	private static final Pattern DOS_ANIOS = Pattern.compile("\\b(20)?(\\d\\d)\\s*[-/]\\s*(20)?(\\d\\d)\\b");
 
-	static final String NO_LO_SE = "No lo sé. Solo respondo con los datos de esta temporada de Primera y Segunda: "
-			+ "clasificación, partidos y cifras de los equipos.";
+	static final String NO_LO_SE = "Eso no lo sé: solo tengo los datos de esta temporada de Primera y Segunda. "
+			+ "Sí puedo decirte resultados, clasificación, rachas o los goleadores de un equipo.";
 
 	static final String SIN_EQUIPO = "No tengo ningún equipo con ese nombre en Primera ni en Segunda.";
 
@@ -145,6 +145,8 @@ class Chat {
 
 	private final String redactar;
 
+	private final String charla;
+
 	Chat(Ajustes ajustes, Modelo modelo, Herramientas herramientas) {
 		this.ajustes = ajustes.chat();
 		this.temporada = ajustes.temporada();
@@ -153,6 +155,7 @@ class Chat {
 		this.herramientas = herramientas;
 		this.elegir = prompt("elegir.txt").replace("{temporada}", temporada);
 		this.redactar = prompt("redactar.txt");
+		this.charla = prompt("charla.txt");
 	}
 
 	/** La petición llega ya comprobada. Nunca falla: cualquier problema sale como evento. */
@@ -199,10 +202,13 @@ class Chat {
 			return;
 		}
 		List<Llamada> pedidas = elegirConReserva(peticion, nombres, turnos, salida);
-		if (pedidas.isEmpty()) {
-			decir(salida, turnos, NO_LO_SE, "sin-datos");
+		pedidas = Hilo.seguir(pedidas, peticion, nombres);
+		if (pedidas.stream().allMatch(Charla::es)) {
+			charlar(pedidas, peticion, nombres, turnos, salida);
 			return;
 		}
+		// «Hola, ¿cómo va el Oviedo?» es una pregunta.
+		pedidas = sinCharla(pedidas);
 		// «El Real» no se sabe cuál es, pida el modelo lo que pida: también una tabla, que no lleva equipo.
 		List<List<String>> ambiguas = nombres.menciones(peticion.pregunta()).ambiguas();
 		if (!ambiguas.isEmpty()) {
@@ -224,7 +230,8 @@ class Chat {
 						? "pediste en «datos» algo que no existe; en casa o fuera no hay puesto, tiros ni córners"
 						: "no consultaste " + String.join(" ni ", nombresDe(olvidados, nombres))
 								+ ", que la pregunta nombra";
-				pedidas = elegir(conMotivo(mensajeElegir(peticion, nombres), motivo), turnos, salida);
+				pedidas = sinCharla(Hilo.seguir(elegir(conMotivo(mensajeElegir(peticion, nombres), motivo), turnos,
+						salida), peticion, nombres));
 				if (pedidas.isEmpty()) {
 					decir(salida, turnos, NO_LO_SE, "sin-datos");
 					return;
@@ -279,6 +286,38 @@ class Chat {
 			fin = "cortada";
 		}
 		salida.enviar("fin", new Fin(fin, List.of(), List.of(), turnos.contesto));
+	}
+
+	private static List<Llamada> sinCharla(List<Llamada> pedidas) {
+		return pedidas.stream().filter(llamada -> !Charla.es(llamada)).toList();
+	}
+
+	/** No hay nada que consultar. Escribe el modelo, pero si cuela un dato o falla, la frase es nuestra. */
+	private void charlar(List<Llamada> pedidas, Peticion peticion, Nombres nombres, Turnos turnos, Salida salida) {
+		String motivo = pedidas.isEmpty() ? "sin_datos" : pedidas.get(0).parametros().getOrDefault("motivo", "");
+		log.info("Chat: charla={}", motivo);
+		if (!Charla.laEscribeElModelo(motivo)) {
+			decir(salida, turnos, motivo.equals("otro_tema") ? Charla.OTRO_TEMA : NO_LO_SE, "sin-datos");
+			return;
+		}
+		long empezado = System.nanoTime();
+		String nombre = nombreModelo(turnos);
+		Optional<String> suya = Optional.empty();
+		try {
+			long limite = Math.min(turnos.limite, empezado + ajustes.esperaFrase().toNanos());
+			StringBuilder texto = new StringBuilder();
+			leer(modelo.redactar(entrada(turnos, charla, "Pregunta: " + enUnaLinea(peticion.pregunta()), limite)),
+					() -> limite, salida, trozo -> texto.append(trozo).length() <= CARACTERES_MAXIMO);
+			Frases frases = new Frases();
+			List<String> enteras = new ArrayList<>(frases.sumar(texto.toString()));
+			enteras.addAll(frases.acabar(false));
+			suya = Charla.revisar(enteras, nombres);
+			apuntar(nombre, "charlar", suya.isPresent() ? "bien" : "frase que no pasa", empezado);
+		}
+		catch (FalloModelo ex) {
+			apuntar(nombre, "charlar", ex.codigo() + " (" + ex.getMessage() + ")", empezado);
+		}
+		decir(salida, turnos, suya.orElse(Charla.nuestra(motivo)), "respondida");
 	}
 
 	/** Una frase nuestra y se acaba. */
@@ -573,8 +612,13 @@ class Chat {
 		Map<String, String> huecos = new LinkedHashMap<>();
 		Set<String> equipos = new LinkedHashSet<>();
 		Hechos hechos = new Hechos();
-		StringBuilder usuario = new StringBuilder("Pregunta: ").append(enUnaLinea(peticion.pregunta()))
-			.append("\nDatos:");
+		StringBuilder usuario = new StringBuilder();
+		if (!peticion.historial().isEmpty()) {
+			usuario.append("Antes preguntó: «")
+				.append(enUnaLinea(peticion.historial().get(peticion.historial().size() - 1).pregunta()))
+				.append("»\n");
+		}
+		usuario.append("Pregunta: ").append(enUnaLinea(peticion.pregunta())).append("\nDatos:");
 		for (Resultado resultado : resultados) {
 			huecos.putAll(resultado.huecos());
 			equipos.addAll(resultado.equipos());
@@ -596,7 +640,8 @@ class Chat {
 			catch (FalloModelo ex) {
 				apuntar(nombre, "redactar", ex.codigo() + " (" + ex.getMessage() + ")", empezado);
 				if (redaccion.enseñadas > 0) {
-					return "cortada";
+					// Lo enseñado está comprobado y contesta; la frase mala simplemente no sale.
+					return redaccion.conDatos && ex instanceof RespuestaNoValida ? "respondida" : "cortada";
 				}
 				if (!hayReserva(turnos, ex) || !esperarAntesDeRepetir(ex, turnos, salida)) {
 					return "solo-datos";
@@ -619,6 +664,9 @@ class Chat {
 		private final Frases frases = new Frases();
 
 		int enseñadas;
+
+		/** Si alguna de las enseñadas lleva un dato: «va bien» sola no contesta. */
+		boolean conDatos;
 
 		private int caracteres;
 
@@ -669,6 +717,7 @@ class Chat {
 			}
 			salida.enviar("texto", new Texto(texto));
 			caracteres = total;
+			conDatos |= frase.contains("{");
 			lleno = ++enseñadas == FRASES_MAXIMO;
 		}
 

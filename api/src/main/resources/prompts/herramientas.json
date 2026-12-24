@@ -78,7 +78,7 @@
   },
   {
     "name": "partidos_equipo",
-    "description": "Los últimos resultados de un equipo, o su próximo partido.",
+    "description": "Los últimos resultados de un equipo, o su próximo partido. «proximo» solo si se pregunta por uno que aún no se ha jugado.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -91,7 +91,7 @@
   },
   {
     "name": "ficha_partido",
-    "description": "Un partido jugado: marcador y estadísticas, goleadores o alineaciones. Sin rival, el último.",
+    "description": "Un partido ya jugado: cómo quedó, quién ganó, marcador y estadísticas, goleadores o alineaciones. Con dos equipos («cómo quedó el A con el B»), pon el otro en rival. Sin rival, el último.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -106,7 +106,7 @@
   },
   {
     "name": "comparar",
-    "description": "Compara las cifras de la temporada de dos equipos.",
+    "description": "Compara las cifras de la temporada de dos equipos: puntos, goles, puesto. No sirve para saber cómo quedó un partido entre ellos: eso es ficha_partido.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -121,6 +121,18 @@
         }
       },
       "required": ["equipo_a", "equipo_b"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "conversar",
+    "description": "Cuando no hay nada que consultar.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "motivo": { "type": "string", "enum": ["saludo", "gracias", "despedida", "ayuda", "comentario", "otro_tema", "sin_datos"], "description": "ayuda: qué sabes hacer o quién eres. otro_tema: no es de fútbol. sin_datos: es de fútbol, pero ninguna herramienta lo da" }
+      },
+      "required": ["motivo"],
       "additionalProperties": false
     }
   }

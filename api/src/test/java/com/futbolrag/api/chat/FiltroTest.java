@@ -123,6 +123,16 @@ class FiltroTest {
 			new Hechos(Map.of("ficha.barcelona-atletico-madrid.marcador", List.of("barcelona", "atletico-madrid")),
 					Map.of(), Map.of()));
 
+	@Test
+	void elLugarDelPartidoValeSiEsVerdad() {
+		for (String bien : List.of("El Barça jugó en casa contra el Atleti.", "El Atleti jugó fuera.")) {
+			assertThat(INFORME.revisar(bien)).contains(bien);
+		}
+		for (String mal : List.of("El Atleti jugó en casa contra el Barça.", "El Barça jugó fuera.", "Se jugó en casa.")) {
+			assertThat(INFORME.revisar(mal)).isEmpty();
+		}
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "El Barça lleva {barcelona.total.goles_favor} en casa.",
 			"El Barça lleva {barcelona.casa.goles_favor} fuera.", "El Barça marcó {barcelona.fuera.goles_favor} en casa.",
@@ -214,7 +224,7 @@ class FiltroTest {
 			"El Girondins lleva {barcelona.total.puntos}.",
 			// B: el lugar
 			"El Barça lleva {barcelona.fuera.goles_favor} en casa y {barcelona.casa.goles_favor} fuera.",
-			"El Barça juega en casa.", "El Barça, en casa del Atleti, marcó {barcelona.casa.goles_favor}.",
+			"El Barça juega fuera.", "El Barça, en casa del Atleti, marcó {barcelona.casa.goles_favor}.",
 			"El Barça, que recibe al Atleti, lleva {barcelona.fuera.goles_favor}.",
 			"El Barça visita al Atleti con {barcelona.casa.goles_favor}.",
 			"El Barça perdió fuera {ficha.barcelona-atletico-madrid.marcador}.",
