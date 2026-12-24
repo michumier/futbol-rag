@@ -150,6 +150,14 @@ class FiltroTest {
 			assertThat(INFORME.revisar(delante + "{atletico-madrid-barcelona.comparacion.goles_contra}."))
 				.contains("El FC Barcelona ha encajado menos goles que el Atlético de Madrid.");
 		}
+		// Y lo de detrás, igual. Con datos, se mira como cualquier frase.
+		for (String detras : List.of(" del líder.", " sin perder.", " en sus últimos cinco partidos.")) {
+			assertThat(INFORME.revisar("El Barça está {atletico-madrid-barcelona.comparacion.goles_contra}" + detras))
+				.contains("El FC Barcelona ha encajado menos goles que el Atlético de Madrid.");
+		}
+		assertThat(INFORME
+			.revisar("{atletico-madrid-barcelona.comparacion.goles_contra} y el Atleti lleva {barcelona.total.puntos}."))
+			.isEmpty();
 		assertThat(INFORME.revisar("El mejor puesto del Barça ha sido {barcelona.evolucion.mejor}.")).isPresent();
 		assertThat(INFORME.revisar("El último partido del Barça acabó {ficha.barcelona-atletico-madrid.marcador}."))
 			.isPresent();

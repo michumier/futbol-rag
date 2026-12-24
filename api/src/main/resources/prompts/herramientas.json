@@ -40,6 +40,43 @@
     }
   },
   {
+    "name": "distancia",
+    "description": "Diferencia de puntos entre un equipo y un puesto o zona de la tabla: líder, ascenso, playoff, descenso. No sirve para saber en qué puesto va un equipo: eso es cifras_equipo. Para dos equipos con nombre, usa comparar.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "equipo": { "type": "string", "description": "Nombre del equipo tal como lo dice el usuario" },
+        "respecto_a": { "type": "string", "enum": ["lider", "ascenso", "playoff", "descenso"], "description": "La zona por la que se pregunta" },
+        "puesto": { "type": "integer", "minimum": 1, "maximum": 22, "description": "Solo si se pregunta por un puesto con su número" }
+      },
+      "required": ["equipo"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "racha",
+    "description": "Racha y forma actual de un equipo: partidos seguidos sin perder o sin ganar, victorias o derrotas seguidas, y balance de los últimos cinco.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "equipo": { "type": "string", "description": "Nombre del equipo tal como lo dice el usuario" },
+        "que": { "type": "string", "enum": ["sin_perder", "sin_ganar", "victorias_seguidas", "derrotas_seguidas", "ultimos_cinco"], "description": "Lo que se pregunta; si es en general, no lo pongas" }
+      },
+      "required": ["equipo"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "goleadores",
+    "description": "Quién ha marcado los goles de un equipo en toda la temporada: su máximo goleador y los demás. No sirve para una liga entera ni para un partido.",
+    "parameters": {
+      "type": "object",
+      "properties": { "equipo": { "type": "string", "description": "Nombre del equipo tal como lo dice el usuario" } },
+      "required": ["equipo"],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "partidos_equipo",
     "description": "Los últimos resultados de un equipo, o su próximo partido.",
     "parameters": {

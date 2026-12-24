@@ -38,7 +38,7 @@ class ChatController {
 
 	private static final Logger log = LoggerFactory.getLogger(ChatController.class);
 
-	private static final int PREGUNTA_MAXIMO = 300;
+	static final int PREGUNTA_MAXIMO = 300;
 
 	private static final int TURNOS_MAXIMO = 4;
 

@@ -296,14 +296,16 @@ class ChatTest {
 		assertThat(r.resultado()).isEqualTo("respondida");
 		assertThat(r.evento("fin").path("modelo").stringValue()).isEqualTo("principal");
 		assertThat(modelo.declaradas).extracting(Modelo.Herramienta::nombre)
-			.containsExactly("clasificacion", "cifras_equipo", "evolucion", "partidos_equipo", "ficha_partido",
-					"comparar");
+			.containsExactly("clasificacion", "cifras_equipo", "evolucion", "distancia", "racha", "goleadores",
+					"partidos_equipo", "ficha_partido", "comparar");
 	}
 
 	/** Lo más importante: en las seis herramientas, al modelo no le llega ninguna cifra, fecha ni jugador. */
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', value = { "clasificacion|liga|segunda|||", "cifras_equipo|equipo|Real Alfa|ambito|total|",
 			"cifras_equipo|equipo|Real Alfa|ambito|casa_y_fuera|", "evolucion|equipo|Real Alfa|||",
+			"distancia|equipo|Real Alfa|||", "distancia|equipo|Real Beta|respecto_a|lider|", "racha|equipo|Real Alfa|||",
+			"racha|equipo|Real Alfa|que|sin_perder|", "goleadores|equipo|Real Alfa|||",
 			"partidos_equipo|equipo|Real Alfa|cuales|ultimos|", "partidos_equipo|equipo|Real Alfa|cuales|proximo|",
 			"ficha_partido|equipo|Real Alfa|detalle|resumen|", "ficha_partido|equipo|Real Alfa|detalle|goles|",
 			"ficha_partido|equipo|Real Alfa|detalle|alineaciones|",
@@ -313,9 +315,14 @@ class ChatTest {
 		elige(k2 == null ? pedida(herramienta, k1, v1) : pedida(herramienta, k1, v1, k2, v2));
 
 		Respuesta r = preguntar("comparar".equals(herramienta) ? "¿Qué tal el " + v1 + " contra el " + v2 + "?"
-				: "¿Qué tal el Real Alfa?");
+				: "¿Qué tal el " + v1 + "?");
 
 		assertThat(r.resultado()).isEqualTo("respondida");
+		if (herramienta.equals("goleadores")) {
+			assertThat(modelo.redactadas).isEmpty();
+			assertThat(r.texto()).startsWith("El máximo goleador del Real Alfa es Zutanito Goleador, con 7 goles.");
+			return;
+		}
 		// Goleadores y alineaciones no llegan al modelo: la frase es nuestra.
 		if ("goles".equals(v2) || "alineaciones".equals(v2)) {
 			assertThat(modelo.redactadas).isEmpty();
@@ -904,6 +911,92 @@ class ChatTest {
 
 		assertThat(r.texto()).isEqualTo("El Real Alfa ha encajado menos goles que el Real Beta.");
 		assertThat(modelo.redactadas.getLast().usuario()).doesNotContain("puntos");
+	}
+
+	private String redactando(String herramienta, String hueco, String... parametros) {
+		elige(pedida(herramienta, parametros));
+		redacta("{" + hueco + "}.");
+		return preguntar("¿Qué tal el " + parametros[1] + "?").texto();
+	}
+
+	@Test
+	void lasDistanciasSonConElPuestoQueCuenta() {
+		assertThat(redactando("distancia", "ch-beta.comparacion.distancia_lider", "equipo", "Real Beta", "respecto_a",
+				"lider")).isEqualTo("El Real Beta está a 3 puntos del 1.º, el Real Alfa.");
+		assertThat(redactando("distancia", "ch-alfa.comparacion.distancia_lider", "equipo", "Real Alfa", "respecto_a",
+				"líder")).isEqualTo("El Real Alfa le saca 3 puntos al 2.º, el Real Beta.");
+
+		// Un número de puesto, como lo manda el modelo.
+		elige(new Modelo.Pedida("distancia", "{\"equipo\":\"Real Beta\",\"puesto\":1}"));
+		redacta("{ch-beta.comparacion.distancia_puesto}.");
+		Respuesta r = preguntar("¿A cuánto está el Real Beta del primero?");
+		assertThat(r.texto()).isEqualTo("El Real Beta está a 3 puntos del 1.º, el Real Alfa.");
+		assertThat(r.evento("fuentes").toString()).contains("\"puesto\":\"1\"", "3 puntos · 1 partido");
+	}
+
+	@Test
+	void lasRachasSonDeEstaTemporada() {
+		assertThat(redactando("racha", "ch-alfa.comparacion.racha_sin_perder", "equipo", "Real Alfa", "que",
+				"sin_perder")).isEqualTo("El Real Alfa lleva 1 partido sin perder esta temporada.");
+		assertThat(redactando("racha", "ch-beta.comparacion.racha_sin_perder", "equipo", "Real Beta", "que",
+				"sin_perder")).isEqualTo("El Real Beta perdió su último partido.");
+		assertThat(redactando("racha", "ch-alfa.comparacion.racha_ultimos_cinco", "equipo", "Real Alfa"))
+			.isEqualTo("El Real Alfa suma 3 puntos en su único partido: 1 victoria, 0 empates y 0 derrotas.");
+	}
+
+	private void conEventos(String eventos, Runnable prueba) {
+		String poner = "UPDATE partido_highlightly SET eventos = cast(? AS jsonb) WHERE id = 9100001";
+		jdbc.sql(poner).params(eventos).update();
+		try {
+			prueba.run();
+		}
+		finally {
+			jdbc.sql(poner).params(eventos()).update();
+		}
+	}
+
+	@Test
+	void losGoleadoresSeSumanPorIdentificadorYSinInventar() {
+		String gol = "{\"team\":{\"id\":9300001},\"time\":\"%d\",\"type\":\"%s\",\"player\":\"%s\",\"playerId\":%s}";
+		String beta = "{\"team\":{\"id\":9300002},\"time\":\"%d\",\"type\":\"Goal\",\"player\":\"Rival\"}";
+		List<String> goles = new ArrayList<>(List.of(gol.formatted(1, "Goal", "F. Falso", 71),
+				gol.formatted(2, "Penalty", "Fulano Falso", 71), gol.formatted(3, "Goal", "F. Falso", 71),
+				gol.formatted(4, "Goal", "Otro Falso", 72), gol.formatted(5, "Goal", "Otro Falso", 72),
+				gol.formatted(6, "Own Goal", "Rival", 73), gol.formatted(7, "Goal", "Otro Falso", 72)));
+		for (int i = 0; i < 4; i++) {
+			goles.add(beta.formatted(10 + i));
+		}
+		conEventos("[" + String.join(",", goles) + "]", () -> {
+			elige(pedida("goleadores", "equipo", "Real Alfa"));
+			Respuesta r = preguntar("¿Quién marca más en el Real Alfa?");
+			assertThat(r.texto()).startsWith(
+					"Los máximos goleadores del Real Alfa son Fulano Falso y Otro Falso, empatados con 3 goles.");
+			assertThat(r.evento("fuentes").toString()).contains("3 goles (1 de penalti)", "en propia puerta", "1 gol")
+				.doesNotContain("F. Falso");
+		});
+		// Si falta algún partido no se señala a nadie.
+		conEventos("[]", () -> {
+			elige(pedida("goleadores", "equipo", "Real Alfa"));
+			Respuesta r = preguntar("¿Quién marca más en el Real Alfa?");
+			assertThat(r.texto()).startsWith("Solo sé quién marcó en 0 de los 1 partido del Real Alfa");
+		});
+	}
+
+	@Test
+	void losGoleadoresDeUnaLigaNoSonLosDelEquipoDeLaPagina() {
+		elige(pedida("goleadores", "equipo", "Real Alfa"));
+
+		Respuesta r = enviar(cuerpo("¿Quién es el pichichi de la liga?", "ch-alfa", List.of()));
+
+		assertThat(r.texto()).isEqualTo(Chat.SIN_GOLEADORES_DE_LIGA);
+		assertThat(r.resultado()).isEqualTo("sin-datos");
+	}
+
+	@Test
+	void alAclararCadaOpcionLlevaLaPreguntaEntera() {
+		eligeGoles();
+		assertThat(preguntar("¿Cuántos goles lleva el Real en casa?").evento("fin").path("preguntas").toString())
+			.isEqualTo("[\"¿Cuántos goles lleva el Real Alfa en casa?\",\"¿Cuántos goles lleva el Real Beta en casa?\"]");
 	}
 
 	@ParameterizedTest

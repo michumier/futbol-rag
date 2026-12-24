@@ -99,6 +99,11 @@ class Chat {
 
 	static final String SIN_PARTIDO = "No tengo ese partido entre los de esta temporada.";
 
+	static final String SIN_GOLEADORES_DE_LIGA = "No tengo los goleadores de toda la liga, solo los de cada equipo.";
+
+	/** Sobre el texto normalizado. */
+	private static final Pattern LIGA = Pattern.compile("\\b(primera|segunda|liga|pichichi)\\b");
+
 	static final String VARIOS_EQUIPOS = "Hay más de un equipo que encaja. ¿Cuál dices?";
 
 	static final String QUE_EQUIPO = "¿De qué equipo hablas?";
@@ -190,18 +195,22 @@ class Chat {
 		Turnos turnos = new Turnos(System.nanoTime() + ajustes.esperaTotal().toNanos());
 		// De otra temporada no hay datos, elija lo que elija el modelo: ni se le pregunta.
 		if (otraTemporada(peticion.pregunta(), anio)) {
-			decir(salida, turnos, NO_LO_SE, "sin-datos", List.of());
+			decir(salida, turnos, NO_LO_SE, "sin-datos");
 			return;
 		}
 		List<Llamada> pedidas = elegirConReserva(peticion, nombres, turnos, salida);
 		if (pedidas.isEmpty()) {
-			decir(salida, turnos, NO_LO_SE, "sin-datos", List.of());
+			decir(salida, turnos, NO_LO_SE, "sin-datos");
 			return;
 		}
 		// «El Real» no se sabe cuál es, pida el modelo lo que pida: también una tabla, que no lleva equipo.
 		List<List<String>> ambiguas = nombres.menciones(peticion.pregunta()).ambiguas();
 		if (!ambiguas.isEmpty()) {
-			decir(salida, turnos, VARIOS_EQUIPOS, "aclarar", nombresDe(ambiguas.get(0), nombres));
+			preguntarCual(salida, turnos, VARIOS_EQUIPOS, ambiguas.get(0), peticion, nombres);
+			return;
+		}
+		if (goleadoresDeLiga(pedidas, peticion, nombres)) {
+			decir(salida, turnos, SIN_GOLEADORES_DE_LIGA, "sin-datos");
 			return;
 		}
 		pedidas = conElEquipoDeLaPregunta(pedidas, peticion, nombres);
@@ -217,7 +226,7 @@ class Chat {
 								+ ", que la pregunta nombra";
 				pedidas = elegir(conMotivo(mensajeElegir(peticion, nombres), motivo), turnos, salida);
 				if (pedidas.isEmpty()) {
-					decir(salida, turnos, NO_LO_SE, "sin-datos", List.of());
+					decir(salida, turnos, NO_LO_SE, "sin-datos");
 					return;
 				}
 				pedidas = conElEquipoDeLaPregunta(pedidas, peticion, nombres);
@@ -235,11 +244,11 @@ class Chat {
 			olvidados = List.of();
 		}
 		if (!olvidados.isEmpty()) {
-			decir(salida, turnos, QUE_EQUIPO, "aclarar", nombresDe(olvidados, nombres));
+			preguntarCual(salida, turnos, QUE_EQUIPO, olvidados, peticion, nombres);
 			return;
 		}
 		if (imposible) {
-			decir(salida, turnos, NO_LO_SE, "sin-datos", List.of());
+			decir(salida, turnos, NO_LO_SE, "sin-datos");
 			return;
 		}
 		List<Llamada> llamadas = resolver(pedidas, peticion, nombres, salida, turnos);
@@ -255,7 +264,7 @@ class Chat {
 						() -> sinNada.add("No tengo datos de «" + herramientas.titulo(llamada, nombres) + "»."));
 		}
 		if (resultados.isEmpty()) {
-			decir(salida, turnos, SIN_PARTIDO, "sin-datos", List.of());
+			decir(salida, turnos, SIN_PARTIDO, "sin-datos");
 			return;
 		}
 		salida.enviar("fuentes", new Fuentes(resultados.stream().map(Resultado::consulta).toList()));
@@ -269,13 +278,25 @@ class Chat {
 		if (fin.equals("solo-datos") && !nuestras.isEmpty()) {
 			fin = "cortada";
 		}
-		salida.enviar("fin", new Fin(fin, List.of(), turnos.contesto));
+		salida.enviar("fin", new Fin(fin, List.of(), List.of(), turnos.contesto));
 	}
 
 	/** Una frase nuestra y se acaba. */
-	private static void decir(Salida salida, Turnos turnos, String texto, String resultado, List<String> opciones) {
+	private static void decir(Salida salida, Turnos turnos, String texto, String resultado) {
 		salida.enviar("texto", new Texto(texto));
-		salida.enviar("fin", new Fin(resultado, opciones, turnos.contesto));
+		salida.enviar("fin", new Fin(resultado, List.of(), List.of(), turnos.contesto));
+	}
+
+	/** Cada opción lleva la pregunta entera: elegir equipo no puede perder lo que se preguntaba. */
+	private static void preguntarCual(Salida salida, Turnos turnos, String texto, List<String> ids, Peticion peticion,
+			Nombres nombres) {
+		List<String> elegibles = ids.stream().limit(OPCIONES_MAXIMO).toList();
+		salida.enviar("texto", new Texto(texto));
+		salida.enviar("fin", new Fin("aclarar", nombresDe(elegibles, nombres),
+				elegibles.stream()
+					.map(id -> nombres.conEquipo(peticion.pregunta(), id, ChatController.PREGUNTA_MAXIMO))
+					.toList(),
+				turnos.contesto));
 	}
 
 	// Primer paso: elegir
@@ -429,6 +450,13 @@ class Chat {
 		}).toList();
 	}
 
+	/** «El máximo goleador de Primera» no es el del equipo de la página abierta. */
+	private static boolean goleadoresDeLiga(List<Llamada> pedidas, Peticion peticion, Nombres nombres) {
+		return pedidas.stream().anyMatch(p -> p.herramienta().equals("goleadores"))
+				&& nombres.menciones(peticion.pregunta()).exactas().isEmpty()
+				&& LIGA.matcher(Nombres.normalizar(peticion.pregunta())).find();
+	}
+
 	/** Una palabra con mayúscula, que no abre la pregunta ni es de ningún equipo nuestro. */
 	private static boolean hayNombreDesconocido(String pregunta, Nombres nombres) {
 		Matcher palabra = Pattern.compile("(?<![¿¡?!.] ?)(?<=\\s)\\p{Lu}[\\p{L}]*").matcher(pregunta);
@@ -480,16 +508,16 @@ class Chat {
 				}
 				List<String> candidatos = nombres.resolver(parametros.get(clave));
 				if (candidatos.isEmpty()) {
-					decir(salida, turnos, SIN_EQUIPO, "sin-datos", List.of());
+					decir(salida, turnos, SIN_EQUIPO, "sin-datos");
 					return null;
 				}
 				String id = candidatos.get(0);
 				if (candidatos.size() == 1 && !menciones.exactas().contains(id) && !conocidos.contains(id)) {
-					decir(salida, turnos, QUE_EQUIPO, "aclarar", List.of());
+					preguntarCual(salida, turnos, QUE_EQUIPO, List.of(), peticion, nombres);
 					return null;
 				}
 				if (candidatos.size() > 1) {
-					decir(salida, turnos, VARIOS_EQUIPOS, "aclarar", nombresDe(candidatos, nombres));
+					preguntarCual(salida, turnos, VARIOS_EQUIPOS, candidatos, peticion, nombres);
 					return null;
 				}
 				parametros.put(clave, id);
@@ -501,12 +529,12 @@ class Chat {
 			// Comparar a un equipo consigo mismo es que falta el otro.
 			if (!herramientas.completa(llamada) || (llamada.herramienta().equals("comparar")
 					&& parametros.get("equipo_a").equals(parametros.get("equipo_b")))) {
-				decir(salida, turnos, QUE_EQUIPO, "aclarar", List.of());
+				preguntarCual(salida, turnos, QUE_EQUIPO, List.of(), peticion, nombres);
 				return null;
 			}
 			Optional<Llamada> entera = herramientas.conDatos(llamada, peticion.historial());
 			if (entera.isEmpty()) {
-				decir(salida, turnos, NO_LO_SE, "sin-datos", List.of());
+				decir(salida, turnos, NO_LO_SE, "sin-datos");
 				return null;
 			}
 			llamadas.add(entera.get());

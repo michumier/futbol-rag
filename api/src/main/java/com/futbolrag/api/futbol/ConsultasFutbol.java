@@ -11,6 +11,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,6 +34,8 @@ import com.futbolrag.api.futbol.Respuestas.Evolucion;
 import com.futbolrag.api.futbol.Respuestas.FichaEquipo;
 import com.futbolrag.api.futbol.Respuestas.FichaPartido;
 import com.futbolrag.api.futbol.Respuestas.FilaClasificacion;
+import com.futbolrag.api.futbol.Respuestas.Goleador;
+import com.futbolrag.api.futbol.Respuestas.Goleadores;
 import com.futbolrag.api.futbol.Respuestas.LadoFicha;
 import com.futbolrag.api.futbol.Respuestas.LadoPartido;
 import com.futbolrag.api.futbol.Respuestas.ListaPartidos;
@@ -179,6 +182,85 @@ public class ConsultasFutbol {
 			}
 		}
 		return new Evolucion(equipos.get(id), liga.id(), ajustes.temporada(), datos(liga, partidos), puntos);
+	}
+
+	/** Lo que se va sumando de un jugador. Su nombre cambia de un partido a otro («P. Saenz», «Pablo Sáenz»). */
+	private static final class Cuenta {
+
+		String nombre;
+
+		int goles;
+
+		int penaltis;
+
+		void sumar(String otroNombre, boolean penalti) {
+			// Mejor sin iniciales y, si no, el más largo.
+			if (nombre == null || Comparator.comparing((String n) -> !n.contains("."))
+				.thenComparing(String::length)
+				.compare(otroNombre, nombre) > 0) {
+				nombre = otroNombre;
+			}
+			goles++;
+			penaltis += penalti ? 1 : 0;
+		}
+
+	}
+
+	/** Quién ha marcado los goles de un equipo. Solo suma partidos cuyos goles cuadran con el marcador. */
+	public Goleadores goleadores(String id) {
+		Liga liga = ligaDe(id);
+		List<Partido> partidos = partidos(liga);
+		List<Partido> propios = jugados(partidos).stream().filter(p -> p.juega(id)).toList();
+		Map<String, Cuenta> cuentas = new LinkedHashMap<>();
+		int completos = 0;
+		int propiaPuerta = 0;
+		int sinIdentificar = 0;
+		Instant consultado = null;
+		for (Partido partido : propios) {
+			boolean enCasa = partido.localId().equals(id);
+			// Sin goles suyos no hay nada que saber.
+			if ((enCasa ? partido.local() : partido.visitante()).goles() == 0) {
+				completos++;
+				continue;
+			}
+			Guardado guardado = guardado(partido.localId(), partido.visitanteId());
+			var cronologia = DetallePartido
+				.de(guardado.eventos(), guardado.alineacion(), highlightlyId(partido.localId()),
+						highlightlyId(partido.visitanteId()), partido.local(), partido.visitante(), guardado.intentos())
+				.cronologia();
+			if (!DetallePartido.DISPONIBLE.equals(cronologia.estado())) {
+				continue;
+			}
+			completos++;
+			Instant ultimo = guardado.ultimoIntento();
+			consultado = consultado == null || (ultimo != null && ultimo.isAfter(consultado)) ? ultimo : consultado;
+			for (var evento : cronologia.eventos()) {
+				if (!evento.lado().equals(enCasa ? "local" : "visitante")) {
+					continue;
+				}
+				boolean penalti = evento.tipo().equals("penalti");
+				if (evento.tipo().equals("propia")) {
+					propiaPuerta++;
+				}
+				else if (penalti || evento.tipo().equals("gol")) {
+					var jugador = evento.jugador();
+					if (jugador.id() == null && jugador.nombre().equals("Sin identificar")) {
+						sinIdentificar++;
+					}
+					else {
+						cuentas.computeIfAbsent(jugador.id() == null ? jugador.nombre() : "#" + jugador.id(),
+								k -> new Cuenta()).sumar(jugador.nombre(), penalti);
+					}
+				}
+			}
+		}
+		List<Goleador> jugadores = cuentas.values()
+			.stream()
+			.map(c -> new Goleador(c.nombre, c.goles, c.penaltis))
+			.sorted(Comparator.comparingInt(Goleador::goles).reversed().thenComparing(Goleador::nombre))
+			.toList();
+		return new Goleadores(equipos(liga).get(id), liga.id(), ajustes.temporada(), datos(liga, partidos),
+				propios.size(), completos, consultado, propiaPuerta, sinIdentificar, jugadores);
 	}
 
 	private static Liga liga(String id) {

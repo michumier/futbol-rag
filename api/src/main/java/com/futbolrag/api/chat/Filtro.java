@@ -183,7 +183,8 @@ class Filtro {
 			desde = comparacion.end();
 		}
 		String resto = frase.substring(desde).replaceAll(NEXOS, "");
-		if (!resto.isEmpty()) {
+		// «El Oviedo está {está a 6 puntos del 6.º} del playoff»: detrás también sobra, si no trae datos.
+		if (resto.contains("{")) {
 			Optional<String> suelta = una(resto);
 			if (suelta.isEmpty()) {
 				return suelta;

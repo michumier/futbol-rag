@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.futbolrag.api.futbol.Respuestas.Equipo;
 
@@ -117,6 +119,34 @@ class Nombres {
 		}
 		halladas.sort(java.util.Comparator.comparingInt(Mencion::desde));
 		return halladas;
+	}
+
+	/**
+	 * La misma pregunta con el equipo elegido: en lugar del nombre dudoso («el Real») o, si no había
+	 * ninguno, detrás. Si ya lo nombraba o no cabe, solo el nombre.
+	 */
+	String conEquipo(String pregunta, String id, int maximo) {
+		String nombre = porId.get(id).nombre();
+		String texto = Normalizer.normalize(pregunta, Normalizer.Form.NFC);
+		List<String> palabras = new ArrayList<>();
+		List<int[]> sitios = new ArrayList<>();
+		Matcher palabra = Pattern.compile("[\\p{L}\\p{N}\\p{M}]+").matcher(texto);
+		while (palabra.find()) {
+			palabras.add(normalizar(palabra.group()));
+			sitios.add(new int[] { palabra.start(), palabra.end() });
+		}
+		List<Mencion> menciones = posiciones(palabras);
+		if (menciones.stream().anyMatch(m -> m.ids().equals(List.of(id)))) {
+			return nombre;
+		}
+		String entera = menciones.stream().filter(m -> m.ids().size() > 1 && m.ids().contains(id)).findFirst().map(m -> {
+			int desde = m.desde();
+			while (desde < m.hasta() - 1 && VACIAS.contains(palabras.get(desde))) {
+				desde++;
+			}
+			return texto.substring(0, sitios.get(desde)[0]) + nombre + texto.substring(sitios.get(m.hasta() - 1)[1]);
+		}).orElse(texto + " (" + nombre + ")");
+		return entera.codePointCount(0, entera.length()) > maximo ? nombre : entera;
 	}
 
 	static String normalizar(String texto) {

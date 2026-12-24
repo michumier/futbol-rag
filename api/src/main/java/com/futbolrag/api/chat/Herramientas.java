@@ -35,6 +35,8 @@ import com.futbolrag.api.futbol.Respuestas.Equipo;
 import com.futbolrag.api.futbol.Respuestas.FichaEquipo;
 import com.futbolrag.api.futbol.Respuestas.FichaPartido;
 import com.futbolrag.api.futbol.Respuestas.FilaClasificacion;
+import com.futbolrag.api.futbol.Respuestas.Goleador;
+import com.futbolrag.api.futbol.Respuestas.Goleadores;
 import com.futbolrag.api.futbol.Respuestas.LadoPartido;
 import com.futbolrag.api.futbol.Respuestas.PartidoJugado;
 import com.futbolrag.api.futbol.Respuestas.PuntoEvolucion;
@@ -46,7 +48,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Las seis consultas que puede pedir el modelo: se comprueban, se hacen y se escriben de dos formas.
+ * Las consultas que puede pedir el modelo: se comprueban, se hacen y se escriben de dos formas.
  * Para la persona, con sus datos. Para el modelo, solo nombres, palabras y huecos: ninguna cifra,
  * fecha ni jugador.
  */
@@ -207,6 +209,14 @@ class Herramientas {
 				}
 				continue;
 			}
+			if (propiedad.path("type").stringValue().equals("integer")) {
+				Optional<String> numero = entero(valor, propiedad);
+				if (numero.isEmpty()) {
+					return Optional.empty();
+				}
+				limpios.put(parametro.getKey(), numero.get());
+				continue;
+			}
 			if (!(valor instanceof String texto) || texto.length() > 100) {
 				return Optional.empty();
 			}
@@ -234,6 +244,17 @@ class Herramientas {
 			}
 		}
 		return Optional.of(new Llamada(herramienta, limpios));
+	}
+
+	/** Llega como número del modelo y como texto del historial. */
+	private static Optional<String> entero(Object valor, JsonNode propiedad) {
+		String texto = valor instanceof Number n ? String.valueOf(n.intValue()) : String.valueOf(valor).strip();
+		if (!texto.matches("\\d{1,3}")) {
+			return Optional.empty();
+		}
+		int n = Integer.parseInt(texto);
+		return n < propiedad.path("minimum").intValue() || n > propiedad.path("maximum").intValue() ? Optional.empty()
+				: Optional.of(String.valueOf(n));
 	}
 
 	private static boolean vacio(String texto) {
@@ -342,6 +363,9 @@ class Herramientas {
 				default -> "de la temporada";
 			};
 			case "evolucion" -> equipo.apply("equipo") + " · evolución en la tabla";
+			case "distancia" -> equipo.apply("equipo") + " · distancias en la tabla";
+			case "racha" -> equipo.apply("equipo") + " · racha";
+			case "goleadores" -> equipo.apply("equipo") + " · goleadores de la temporada";
 			case "partidos_equipo" -> equipo.apply("equipo")
 					+ (p.get("cuales").equals("proximo") ? " · próximo partido" : " · últimos partidos");
 			case "ficha_partido" -> equipo.apply("equipo")
@@ -361,6 +385,9 @@ class Herramientas {
 				case "clasificacion" -> Optional.of(clasificacion(llamada, nombres));
 				case "cifras_equipo" -> Optional.of(cifras(llamada, nombres));
 				case "evolucion" -> evolucion(llamada, nombres);
+				case "distancia" -> distancia(llamada, nombres);
+				case "racha" -> racha(llamada, nombres);
+				case "goleadores" -> Optional.of(goleadores(llamada, nombres));
 				case "partidos_equipo" ->
 					llamada.parametros().get("cuales").equals("proximo") ? proximo(llamada, nombres)
 							: ultimos(llamada, nombres);
@@ -652,6 +679,161 @@ class Herramientas {
 		hoja.comparacion(equipo.id() + ".comparacion.evolucion", el(equipo) + " " + va + " tras el primer partido");
 		return Optional.of(resultado(llamada, nombres, hoja, false, List.of(origen(evolucion.datos())),
 				enlaceEquipo(equipo, evolucion.liga())));
+	}
+
+	/**
+	 * A cuánto está de otro puesto. Las zonas (ascenso, playoff, descenso) solo sirven para saber qué
+	 * puesto mirar: en pantalla se habla de puestos, porque los filiales no ascienden.
+	 */
+	private Optional<Resultado> distancia(Llamada llamada, Nombres nombres) {
+		Map<String, String> p = llamada.parametros();
+		String id = p.get("equipo");
+		var tabla = consultas.clasificacion(consultas.equipo(id).liga());
+		List<FilaClasificacion> filas = tabla.equipos();
+		int yo = 0;
+		while (yo < filas.size() && !filas.get(yo).equipo().id().equals(id)) {
+			yo++;
+		}
+		if (yo == filas.size() || filas.get(yo).jugados() == 0) {
+			return Optional.empty();
+		}
+		FilaClasificacion mia = filas.get(yo);
+		int puesto = yo + 1;
+		boolean primera = tabla.liga().equals("primera");
+		int descenso = filas.size() - (primera ? 2 : 3); // el primero de los que bajan
+		// De cada zona, el rival que cuenta: al que hay que alcanzar o el que viene detrás.
+		Map<String, Integer> zonas = new LinkedHashMap<>();
+		zonas.put("lider", puesto == 1 ? 2 : 1);
+		if (!primera) {
+			zonas.put("ascenso", puesto <= 2 ? 3 : 2);
+			zonas.put("playoff", puesto <= 6 ? 7 : 6);
+		}
+		zonas.put("descenso", puesto >= descenso ? descenso - 1 : descenso);
+		if (p.containsKey("puesto")) {
+			int otro = Integer.parseInt(p.get("puesto"));
+			zonas = otro > filas.size() ? zonas
+					: new LinkedHashMap<>(Map.of("puesto", otro != puesto ? otro : otro < filas.size() ? otro + 1 : otro - 1));
+		}
+		else if (zonas.containsKey(p.get("respecto_a"))) {
+			zonas = new LinkedHashMap<>(Map.of(p.get("respecto_a"), zonas.get(p.get("respecto_a"))));
+		}
+		zonas.values().removeIf(otro -> otro < 1 || otro > filas.size());
+		if (zonas.isEmpty()) {
+			return Optional.empty();
+		}
+		Hoja hoja = new Hoja();
+		hoja.equipos.add(id);
+		if (puesto == 1) {
+			hoja.hechos.lideres().put(id, liga(tabla.liga()));
+		}
+		hoja.dato(puesto(puesto) + " · " + mia.equipo().nombre(), puntos(mia.puntos()) + " · " + partidos(mia.jugados()));
+		boolean varias = zonas.size() > 1;
+		zonas.forEach((zona, otro) -> {
+			FilaClasificacion suya = filas.get(otro - 1);
+			hoja.equipos.add(suya.equipo().id());
+			int diferencia = mia.puntos() - suya.puntos();
+			String quien = puesto(otro) + ", " + el(suya.equipo());
+			String frase = el(mia.equipo()) + (diferencia == 0 ? " está igualado a puntos con el " + quien
+					: diferencia < 0 ? " está a " + puntos(-diferencia) + " del " + quien
+							: " le saca " + puntos(diferencia) + " al " + quien);
+			hoja.dato(puesto(otro) + " · " + suya.equipo().nombre(), puntos(suya.puntos()) + " · "
+					+ partidos(suya.jugados()) + " · diferencia de " + puntos(Math.abs(diferencia)));
+			hoja.lineas.add(hoja.hueco(id + ".comparacion.distancia_" + zona, frase) + (varias ? " (" + zona + ")" : ""));
+		});
+		return Optional.of(resultado(llamada, nombres, hoja, false, List.of(origen(tabla.datos())),
+				enlaceLiga(tabla.liga())));
+	}
+
+	private Optional<Resultado> racha(Llamada llamada, Nombres nombres) {
+		String id = llamada.parametros().get("equipo");
+		var lista = consultas.partidosDeEquipo(id);
+		if (lista.partidos().isEmpty()) {
+			return Optional.empty();
+		}
+		Rachas r = Rachas.de(lista.partidos().stream().map(p -> como(p, id).charAt(0)).toList());
+		Equipo equipo = nombres.equipo(id);
+		String el = el(equipo);
+		String balance = cuenta(r.ganados(), "victoria", "victorias") + ", " + cuenta(r.empatados(), "empate", "empates")
+				+ " y " + cuenta(r.perdidos(), "derrota", "derrotas");
+		// Si abarca toda la temporada, puede venir de la anterior, que no la tenemos.
+		java.util.function.IntFunction<String> toda = n -> n == r.partidos() ? " esta temporada" : "";
+		Map<String, String> frases = new LinkedHashMap<>();
+		frases.put("sin_perder", r.sinPerder() == 0 ? el + " perdió su último partido"
+				: el + " lleva " + partidos(r.sinPerder()) + " sin perder" + toda.apply(r.sinPerder()));
+		frases.put("sin_ganar", r.sinGanar() == 0 ? el + " ganó su último partido"
+				: el + " lleva " + partidos(r.sinGanar()) + " sin ganar" + toda.apply(r.sinGanar()));
+		frases.put("victorias_seguidas", r.victorias() == 0 ? el + " no ganó su último partido"
+				: el + " lleva " + cuenta(r.victorias(), "victoria seguida", "victorias seguidas")
+						+ toda.apply(r.victorias()));
+		frases.put("derrotas_seguidas", r.derrotas() == 0 ? el + " no perdió su último partido"
+				: el + " lleva " + cuenta(r.derrotas(), "derrota seguida", "derrotas seguidas")
+						+ toda.apply(r.derrotas()));
+		frases.put("ultimos_cinco", el + " suma " + puntos(r.puntos()) + (r.ultimos() == 1 ? " en su único partido"
+				: " en sus últimos " + partidos(r.ultimos())) + ": " + balance);
+		Hoja hoja = new Hoja();
+		hoja.equipos.add(id);
+		hoja.dato("Sin perder", partidos(r.sinPerder()));
+		hoja.dato("Sin ganar", partidos(r.sinGanar()));
+		hoja.dato("Victorias seguidas", cuenta(r.victorias(), "victoria", "victorias"));
+		hoja.dato("Derrotas seguidas", cuenta(r.derrotas(), "derrota", "derrotas"));
+		hoja.dato("Últimos " + partidos(r.ultimos()), balance + " · " + puntos(r.puntos()));
+		String que = llamada.parametros().get("que");
+		List<String> cuales = que != null ? List.of(que)
+				: List.of("ultimos_cinco", r.sinPerder() > 0 ? "sin_perder" : "sin_ganar");
+		cuales.forEach(cual -> hoja.comparacion(id + ".comparacion.racha_" + cual, frases.get(cual)));
+		return Optional.of(resultado(llamada, nombres, hoja, false, List.of(origen(lista.datos())),
+				enlaceEquipo(equipo, lista.liga())));
+	}
+
+	/** El modelo no ve a los jugadores: la frase es nuestra. */
+	private Resultado goleadores(Llamada llamada, Nombres nombres) {
+		Goleadores g = consultas.goleadores(llamada.parametros().get("equipo"));
+		String del = del(g.equipo());
+		Hoja hoja = new Hoja();
+		if (g.completos() < g.jugados()) {
+			// Una suma a medias señalaría a quien no es.
+			hoja.dato("Partidos con sus goles", g.completos() + " de " + partidos(g.jugados()));
+			hoja.frase = "Solo sé quién marcó en " + g.completos() + " de los " + partidos(g.jugados()) + " " + del
+					+ ", así que no puedo decir quién es su máximo goleador.";
+		}
+		else {
+			for (Goleador j : g.jugadores()) {
+				hoja.dato(j.nombre(), goles(j.goles()) + (j.penaltis() > 0 ? " (" + j.penaltis() + " de penalti)" : ""));
+			}
+			if (g.propiaPuerta() > 0) {
+				hoja.dato("Del rival, en propia puerta", goles(g.propiaPuerta()));
+			}
+			if (g.sinIdentificar() > 0) {
+				hoja.dato("Sin identificar", goles(g.sinIdentificar()));
+			}
+			hoja.frase = maximos(g, del);
+		}
+		List<Origen> origenes = new ArrayList<>(List.of(origen(g.datos())));
+		if (g.consultado() != null) {
+			origenes.add(new Origen("Highlightly", null, g.consultado(), false, null));
+		}
+		return resultado(llamada, nombres, hoja, true, origenes, enlaceEquipo(g.equipo(), g.liga()));
+	}
+
+	private static String maximos(Goleadores g, String del) {
+		if (g.jugadores().isEmpty()) {
+			return g.propiaPuerta() + g.sinIdentificar() > 0 ? "Los goles " + del + " se enseñan debajo."
+					: "No hay goles " + del + " esta temporada.";
+		}
+		int tope = g.jugadores().get(0).goles();
+		int segundo = g.jugadores().stream().mapToInt(Goleador::goles).filter(n -> n < tope).findFirst().orElse(0);
+		// Con goles sin nombre, el primero podría ser otro.
+		if (g.sinIdentificar() > 0 && segundo + g.sinIdentificar() >= tope) {
+			return "Los goleadores " + del + " se enseñan debajo; hay goles sin identificar.";
+		}
+		List<String> primeros = g.jugadores().stream().filter(j -> j.goles() == tope).map(Goleador::nombre).toList();
+		if (primeros.size() == 1) {
+			return "El máximo goleador " + del + " es " + primeros.get(0) + ", con " + goles(tope)
+					+ ". Debajo están todos.";
+		}
+		return "Los máximos goleadores " + del + " son "
+				+ String.join(", ", primeros.subList(0, primeros.size() - 1)) + " y " + primeros.getLast()
+				+ ", empatados con " + goles(tope) + ". Debajo están todos.";
 	}
 
 	private Optional<Resultado> ultimos(Llamada llamada, Nombres nombres) {

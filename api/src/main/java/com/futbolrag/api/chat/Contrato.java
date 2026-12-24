@@ -39,7 +39,8 @@ final class Contrato {
 	record Texto(String texto) {
 	}
 
-	record Fin(String resultado, List<String> opciones, String modelo) {
+	/** {@code preguntas}: por cada opción, la pregunta entera con ese equipo. */
+	record Fin(String resultado, List<String> opciones, List<String> preguntas, String modelo) {
 	}
 
 	record Error(String codigo, String mensaje) {

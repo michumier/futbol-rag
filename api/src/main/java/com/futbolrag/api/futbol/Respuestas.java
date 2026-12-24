@@ -68,6 +68,17 @@ public final class Respuestas {
 			Datos datos, Resumen total, Resumen casa, Resumen fuera, Media media, Calendario calendario) {
 	}
 
+	public record Goleador(String nombre, int goles, int penaltis) {
+	}
+
+	/**
+	 * {@code completos}: partidos de los que se sabe quién marcó sus goles. {@code propiaPuerta}: goles a
+	 * favor que metió un rival. {@code sinIdentificar}: goles sin nombre en la fuente.
+	 */
+	public record Goleadores(Equipo equipo, String liga, String temporada, Datos datos, int jugados, int completos,
+			Instant consultado, int propiaPuerta, int sinIdentificar, List<Goleador> jugadores) {
+	}
+
 	public record PuntoEvolucion(LocalDate fecha, int posicion, int jugados, int puntos) {
 	}
 
