@@ -203,6 +203,9 @@ export interface ChatLlamada {
     | 'clasificacion'
     | 'cifras_equipo'
     | 'evolucion'
+    | 'distancia'
+    | 'racha'
+    | 'goleadores'
     | 'partidos_equipo'
     | 'ficha_partido'
     | 'comparar';
@@ -235,6 +238,8 @@ export interface ChatConsulta extends ChatLlamada {
 export interface ChatFin {
   resultado: 'respondida' | 'solo-datos' | 'cortada' | 'aclarar' | 'sin-datos';
   opciones: string[];
+  /** Por cada opción, la pregunta entera con ese equipo. */
+  preguntas: string[];
   modelo: string;
 }
 

@@ -216,4 +216,4 @@ export const evento = (nombre: string, datos: object): string =>
   `event: ${nombre}\ndata: ${JSON.stringify(datos)}\n\n`;
 
 export const fin = (cambios: Partial<ChatFin> = {}): string =>
-  evento('fin', { resultado: 'respondida', opciones: [], modelo: 'ejemplo/modelo', ...cambios });
+  evento('fin', { resultado: 'respondida', opciones: [], preguntas: [], modelo: 'ejemplo/modelo', ...cambios });

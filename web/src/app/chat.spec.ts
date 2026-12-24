@@ -184,16 +184,20 @@ describe('Chat', () => {
     expect(t.texto()).toContain('2 goles');
   });
 
-  it('aclarar da botones que preguntan con el nombre', async () => {
+  it('aclarar da botones con los nombres, y al pulsar no se pierde la pregunta', async () => {
     const t = await montar();
     await t.preguntar('a');
     await t.llega(
       evento('texto', { texto: '¿Cuál dices?' }),
-      fin({ resultado: 'aclarar', opciones: ['Ejemplo A', 'Ejemplo B'] }),
+      fin({
+        resultado: 'aclarar',
+        opciones: ['Ejemplo A', 'Ejemplo B'],
+        preguntas: ['¿Goles del Ejemplo A?', '¿Goles del Ejemplo B?'],
+      }),
     );
     expect(t.anuncio()).toContain('Opciones: Ejemplo A, Ejemplo B.');
     await t.pulsar(t.todos('.el .sug button')[1]);
-    expect(pedidas[1].cuerpo.pregunta).toBe('Ejemplo B');
+    expect(pedidas[1].cuerpo.pregunta).toBe('¿Goles del Ejemplo B?');
     expect(document.activeElement).toBe(t.cuadro());
   });
 

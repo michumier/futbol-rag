@@ -87,7 +87,7 @@ paths:
                     data: {"texto":"El Ejemplo A lleva 2 goles en casa, en 1 partido."}
 
                     event: fin
-                    data: {"resultado":"respondida","opciones":[],"modelo":"ejemplo/modelo"}
+                    data: {"resultado":"respondida","opciones":[],"preguntas":[],"modelo":"ejemplo/modelo"}
 
                 aclarar:
                   summary: EJEMPLO inventado, nombre ambiguo
@@ -96,7 +96,7 @@ paths:
                     data: {"texto":"Hay más de un equipo que encaja. ¿Cuál dices?"}
 
                     event: fin
-                    data: {"resultado":"aclarar","opciones":["Ejemplo A","Ejemplo B"],"modelo":"ejemplo/modelo"}
+                    data: {"resultado":"aclarar","opciones":["Ejemplo A","Ejemplo B"],"preguntas":["¿Cuántos puntos lleva el Ejemplo A?","¿Cuántos puntos lleva el Ejemplo B?"],"modelo":"ejemplo/modelo"}
 
                 sinClave:
                   summary: EJEMPLO, sin clave
@@ -468,7 +468,7 @@ components:
       properties:
         herramienta:
           type: string
-          enum: [clasificacion, cifras_equipo, evolucion, partidos_equipo, ficha_partido, comparar]
+          enum: [clasificacion, cifras_equipo, evolucion, distancia, racha, goleadores, partidos_equipo, ficha_partido, comparar]
         parametros:
           type: object
           description: Ya resueltos. Los equipos van por id
@@ -540,7 +540,7 @@ components:
 
     ChatFin:
       type: object
-      required: [resultado, opciones, modelo]
+      required: [resultado, opciones, preguntas, modelo]
       properties:
         resultado:
           type: string
@@ -553,6 +553,10 @@ components:
           type: array
           items: { type: string }
           description: Solo en `aclarar`; nombres para elegir. Puede ir vacío
+        preguntas:
+          type: array
+          items: { type: string }
+          description: Una por opción, en el mismo orden. Es lo que hay que preguntar al elegirla
         modelo: { type: string, description: El último modelo que contestó }
 
     ChatError:

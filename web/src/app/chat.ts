@@ -99,7 +99,7 @@ const EJEMPLOS_SIN_EQUIPO = [
           @if (t.fin?.resultado === 'aclarar' && t.fin?.opciones?.length && conClave()) {
             <div class="sug">
               @for (o of t.fin!.opciones; track $index) {
-                <button type="button" [disabled]="ocupada()" (click)="preguntar(o)">{{ o }}</button>
+                <button type="button" [disabled]="ocupada()" (click)="preguntar(t.fin!.preguntas[$index])">{{ o }}</button>
               }
             </div>
           }
