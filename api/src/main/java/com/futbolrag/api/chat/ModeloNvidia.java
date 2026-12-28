@@ -17,6 +17,7 @@ import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import reactor.core.publisher.Flux;
@@ -53,12 +54,24 @@ class ModeloNvidia implements Modelo {
 	/** La llamada de este hilo. */
 	private static final ThreadLocal<Conexion> EN_CURSO = new ThreadLocal<>();
 
-	private final Ajustes.Chat ajustes;
+	private final String url;
+
+	private final String clave;
+
+	private final String modelo;
 
 	private OpenAiChatModel cliente;
 
+	@Autowired
 	ModeloNvidia(Ajustes ajustes) {
-		this.ajustes = ajustes.chat();
+		this(ajustes.chat().url(), ajustes.chat().conClave() ? ajustes.chat().apiKey().strip() : null,
+				ajustes.chat().modelo());
+	}
+
+	ModeloNvidia(String url, String clave, String modelo) {
+		this.url = url;
+		this.clave = clave;
+		this.modelo = modelo;
 	}
 
 	@Override
@@ -101,16 +114,16 @@ class ModeloNvidia implements Modelo {
 
 	/** Se crea la primera vez que hace falta: sin clave la API arranca igual. */
 	private synchronized OpenAiChatModel cliente() {
-		if (!ajustes.conClave()) {
+		if (clave == null) {
 			// Nunca null: la librería buscaría OPENAI_API_KEY en el entorno.
 			throw new FalloModelo(FalloModelo.SIN_CLAVE, "sin clave");
 		}
 		if (cliente == null) {
 			cliente = OpenAiChatModel.builder()
 				.options(OpenAiChatOptions.builder()
-					.baseUrl(ajustes.url()) // acaba en /v1: detrás se añade /chat/completions
-					.apiKey(ajustes.apiKey().strip())
-					.model(ajustes.modelo())
+					.baseUrl(url) // acaba en /v1: detrás se añade /chat/completions
+					.apiKey(clave)
+					.model(modelo)
 					.maxRetries(0) // del reintento se encarga Chat, con la reserva
 					.build())
 				// La llamada que no llega a trozos solo se puede cortar desde aquí.

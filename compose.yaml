@@ -30,6 +30,10 @@ services:
       THESPORTSDB_URL: ${THESPORTSDB_URL:-https://www.thesportsdb.com/api/v1/json/123}
       HIGHLIGHTLY_API_KEY: ${HIGHLIGHTLY_API_KEY:-}
       HIGHLIGHTLY_URL: ${HIGHLIGHTLY_URL:-https://soccer.highlightly.net}
+      WIKIPEDIA_URL: ${WIKIPEDIA_URL:-https://es.wikipedia.org}
+      # Ollama va en el PC, no en un contenedor: ahí ya tiene sus modelos y usa mejor la máquina.
+      TEXTOS_URL: ${TEXTOS_URL:-http://host.docker.internal:11434/v1}
+      TEXTOS_MODELO: ${TEXTOS_MODELO:-llama3.2}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       CHAT_URL: ${CHAT_URL:-https://integrate.api.nvidia.com/v1}
       CHAT_MODELO: ${CHAT_MODELO:-nvidia/nemotron-3.5-lightning-30b-a3b}

@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(Ajustes.class)
+@EnableConfigurationProperties({ Ajustes.class, AjustesTextos.class })
 class ConfiguracionFutbol {
 
 	@Bean

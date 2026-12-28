@@ -42,6 +42,9 @@ paths:
         Tras `fin` o `error` se cierra. Un cierre sin ninguno de los dos es una conexión cortada. Un
         evento desconocido se ignora. Lo que ya se ha enviado nunca se corrige ni se retira.
 
+        Las preguntas de historia de los clubes se contestan con textos de Wikipedia y un modelo de
+        este ordenador: ni la pregunta ni los textos se envían fuera.
+
         El servidor no guarda la conversación: el navegador manda las últimas preguntas y las
         consultas que se usaron, nunca el texto de las respuestas.
       requestBody:
@@ -468,7 +471,7 @@ components:
       properties:
         herramienta:
           type: string
-          enum: [clasificacion, cifras_equipo, evolucion, distancia, racha, goleadores, partidos_equipo, ficha_partido, comparar]
+          enum: [clasificacion, cifras_equipo, evolucion, distancia, racha, goleadores, partidos_equipo, ficha_partido, comparar, textos]
         parametros:
           type: object
           description: Ya resueltos. Los equipos van por id
@@ -495,10 +498,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/ChatLlamada'
         - type: object
-          required: [titulo, temporada, abierta, datos, origenes, enlace]
+          required: [titulo, temporada, abierta, datos, origenes, enlace, articulo]
           properties:
             titulo: { type: string }
-            temporada: { type: string }
+            temporada: { type: [string, 'null'], description: null en los textos }
             abierta:
               type: boolean
               description: Los datos son la respuesta (goleadores, una lista) y se enseñan desplegados
@@ -515,18 +518,26 @@ components:
               minItems: 1
               items: { $ref: '#/components/schemas/ChatOrigen' }
             enlace:
-              type: object
-              description: Página o ficha de la que salen los datos
+              type: [object, 'null']
+              description: Página o ficha de la que salen los datos; null en los textos
               required: [texto, ruta]
               properties:
                 texto: { type: string }
                 ruta: { type: string, pattern: '^/[a-z]', description: Ruta interna de la web }
+            articulo:
+              type: [object, 'null']
+              description: Solo en `textos`. La versión exacta citada; en `datos` van la sección y el trozo
+              required: [titulo, url, licencia]
+              properties:
+                titulo: { type: string }
+                url: { type: string, format: uri }
+                licencia: { type: string }
 
     ChatOrigen:
       type: object
       required: [fuente, datosHasta, ultimaComprobacion, antiguo, aviso]
       properties:
-        fuente: { type: string, enum: [football-data.co.uk, TheSportsDB, Highlightly] }
+        fuente: { type: string, enum: [football-data.co.uk, TheSportsDB, Highlightly, Wikipedia] }
         datosHasta: { type: [string, 'null'], format: date, description: Solo en football-data.co.uk }
         ultimaComprobacion: { type: [string, 'null'], format: date-time }
         antiguo: { type: boolean }

@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 import com.futbolrag.api.Ajustes;
+import com.futbolrag.api.AjustesTextos;
 import com.futbolrag.api.chat.Contrato.Peticion;
 import com.futbolrag.api.futbol.ConsultasFutbol;
 
@@ -141,6 +142,15 @@ class ChatTest {
 
 	@Autowired
 	private Herramientas herramientas;
+
+	@Autowired
+	private Textos textos;
+
+	@Autowired
+	private ModeloLocal modeloLocal;
+
+	@Autowired
+	private AjustesTextos ajustesTextos;
 
 	@MockitoSpyBean
 	private ConsultasFutbol consultas;
@@ -734,7 +744,7 @@ class ChatTest {
 				Duration.ofSeconds(1), Duration.ofSeconds(1), Duration.ofSeconds(1), Duration.ofSeconds(1), List.of());
 		var chat = new Chat(new Ajustes(ajustes.temporada(), ajustes.seguidos(), ajustes.importar(),
 				ajustes.footballDataUrl(), ajustes.thesportsdbUrl(), ajustes.pausaSportsdb(), ajustes.highlightly(),
-				sinClave), modelo, herramientas);
+				sinClave), modelo, herramientas, textos, modeloLocal, ajustesTextos);
 		List<Object> enviado = new ArrayList<>();
 
 		chat.responder(new Peticion("¿Goles?", null, List.of()), new Nombres(consultas.equipos()), new Chat.Salida() {
@@ -1120,7 +1130,8 @@ class ChatTest {
 
 	private void responder(Ajustes.Chat chat) {
 		new Chat(new Ajustes(ajustes.temporada(), ajustes.seguidos(), ajustes.importar(), ajustes.footballDataUrl(),
-				ajustes.thesportsdbUrl(), ajustes.pausaSportsdb(), ajustes.highlightly(), chat), modelo, herramientas)
+				ajustes.thesportsdbUrl(), ajustes.pausaSportsdb(), ajustes.highlightly(), chat), modelo, herramientas,
+				textos, modeloLocal, ajustesTextos)
 			.responder(new Peticion("¿Goles?", null, List.of()), new Nombres(consultas.equipos()), new Chat.Salida() {
 
 				@Override

@@ -231,7 +231,11 @@ class ChatController {
 		for (Turno turno : peticion.historial()) {
 			List<Llamada> llamadas = new ArrayList<>();
 			for (Llamada llamada : turno.consultas()) {
-				Llamada limpia = llamada == null ? null
+				Llamada limpia = llamada == null ? null : Textos.es(llamada)
+						? Textos.validar(llamada)
+							.filter(l -> l.parametros().get("equipo") == null
+									|| nombres.equipo(l.parametros().get("equipo")) != null)
+							.orElse(null)
 						: herramientas.validar(llamada.herramienta(), llamada.parametros())
 							.filter(l -> !Charla.es(l))
 							.filter(herramientas::completa)

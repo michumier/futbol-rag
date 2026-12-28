@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import com.futbolrag.api.Articulo;
 import com.futbolrag.api.futbol.ConsultasFutbol;
 import com.futbolrag.api.futbol.NoEncontrado;
 import com.futbolrag.api.futbol.Respuestas.PuntoEvolucion;
@@ -109,6 +111,7 @@ class ImportacionTest {
 		String base = "http://127.0.0.1:" + SERVIDOR.getAddress().getPort();
 		registro.add("futbol.football-data-url", () -> base + "/fd");
 		registro.add("futbol.thesportsdb-url", () -> base + "/tsdb");
+		registro.add("futbol.textos.wikipedia-url", () -> base + "/wiki");
 		// Una clave en blanco es como no tenerla: aquí no debe llegar ninguna petición.
 		registro.add("futbol.highlightly.url", () -> base + "/hl");
 		registro.add("futbol.highlightly.api-key", () -> "   ");
@@ -405,7 +408,7 @@ class ImportacionTest {
 			importar();
 			assertThat(ultimo("primera")).startsWith("RECHAZADA");
 			assertThat(motivo("primera")).contains("19 equipos");
-			assertThat(PEDIDAS).isEmpty();
+			assertThat(PEDIDAS).filteredOn(r -> !r.startsWith("/wiki")).isEmpty();
 		}
 		finally {
 			crearEquipo("p", "P", "primera", 20, 900_020);
@@ -585,6 +588,46 @@ class ImportacionTest {
 		ok("/tsdb/lookupteam.php?id=900101", "{}");
 		importar();
 		assertThat(ultimoSportsDb()).startsWith("ERROR");
+	}
+
+	private static String rutaDe(Articulo articulo) {
+		return "/wiki/w/api.php?action=query&prop=extracts%7Cinfo&explaintext=1&format=json&formatversion=2&titles="
+				+ URLEncoder.encode(articulo.titulo(), StandardCharsets.UTF_8);
+	}
+
+	private static String pagina(String titulo, long revision, String texto) {
+		return "{\"query\":{\"pages\":[{\"title\":\"%s\",\"lastrevid\":%d,\"extract\":\"%s\"}]}}".formatted(titulo,
+				revision, texto);
+	}
+
+	private List<String> articulos() {
+		return jdbc.sql("SELECT id || ' ' || revision FROM articulo ORDER BY id").query(String.class).list();
+	}
+
+	@Test
+	void losTextosSeGuardanSoloEnterosYCadaSieteDias() {
+		jdbc.sql("DELETE FROM articulo").update();
+		String largo = "Frase inventada\u200B de prueba. ".repeat(100);
+		for (Articulo articulo : Articulo.values()) {
+			ok(rutaDe(articulo), pagina(articulo.titulo(), 7, largo));
+		}
+		importar();
+		assertThat(articulos()).hasSize(Articulo.values().length).allMatch(a -> a.endsWith(" 7"));
+		assertThat(jdbc.sql("SELECT texto FROM articulo LIMIT 1").query(String.class).single()).doesNotContain("\u200B");
+		assertThat(importador.toca("wikipedia", null)).isFalse();
+		reloj.ahora = reloj.ahora.plus(Duration.ofDays(6));
+		assertThat(importador.toca("wikipedia", null)).isFalse();
+
+		// Vaciado en Wikipedia: se queda el que había, y los de antes sí se actualizan.
+		ok(rutaDe(Articulo.OVIEDO), pagina(Articulo.OVIEDO.titulo(), 8, largo));
+		ok(rutaDe(Articulo.TARTIERE), pagina(Articulo.TARTIERE.titulo(), 8, "Nada."));
+		reloj.ahora = reloj.ahora.plus(Duration.ofDays(1));
+		importador.importarLoQueToque();
+		assertThat(articulos()).contains("OVIEDO 8", "TARTIERE 7");
+		assertThat(jdbc.sql("SELECT resultado FROM importacion WHERE fuente = 'wikipedia' ORDER BY id DESC LIMIT 1")
+			.query(String.class)
+			.single()).isEqualTo("RECHAZADA");
+		jdbc.sql("DELETE FROM articulo").update();
 	}
 
 	private void importar() {

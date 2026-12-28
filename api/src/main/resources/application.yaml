@@ -29,6 +29,10 @@ futbol:
     api-key: ${HIGHLIGHTLY_API_KEY:} # opcional: sin ella no se pide nada
     url: ${HIGHLIGHTLY_URL:https://soccer.highlightly.net}
     pausa: 500ms
+  textos: # se leen y se contestan en este ordenador: no se envían fuera
+    wikipedia-url: ${WIKIPEDIA_URL:https://es.wikipedia.org}
+    url: ${TEXTOS_URL:http://localhost:11434/v1} # Ollama
+    modelo: ${TEXTOS_MODELO:llama3.2}
   chat:
     api-key: ${NVIDIA_API_KEY:} # la pone Miguel; sin ella el chat avisa y el resto funciona
     url: ${CHAT_URL:https://integrate.api.nvidia.com/v1}

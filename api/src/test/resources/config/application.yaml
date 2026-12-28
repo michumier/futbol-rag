@@ -9,6 +9,9 @@ futbol:
     api-key: ""
     url: http://127.0.0.1:9
     pausa: 0s
+  textos:
+    wikipedia-url: http://127.0.0.1:9
+    url: http://127.0.0.1:9/v1
   chat:
     api-key: ""
     url: http://127.0.0.1:9

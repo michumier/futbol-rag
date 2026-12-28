@@ -24,7 +24,18 @@ final class Contrato {
 	}
 
 	record Consulta(String herramienta, Map<String, String> parametros, String titulo, String temporada,
-			boolean abierta, List<Dato> datos, List<Origen> origenes, Enlace enlace) {
+			boolean abierta, List<Dato> datos, List<Origen> origenes, Enlace enlace, Cita articulo) {
+
+		/** De cifras: sin artículo. */
+		Consulta(String herramienta, Map<String, String> parametros, String titulo, String temporada,
+				boolean abierta, List<Dato> datos, List<Origen> origenes, Enlace enlace) {
+			this(herramienta, parametros, titulo, temporada, abierta, datos, origenes, enlace, null);
+		}
+
+	}
+
+	/** La versión exacta del artículo de donde sale un texto. */
+	record Cita(String titulo, String url, String licencia) {
 	}
 
 	record Dato(String etiqueta, String valor) {
