@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ChatPeticion } from './api';
 import { Chat } from './chat';
-import { CORTADA, SIN_CLAVE, SOLO_DATOS } from './conversacion';
+import { CORTADA, SIN_CLAVE, SOLO_DATOS, SOLO_TEXTOS } from './conversacion';
 import { consulta, evento, fin } from './ejemplos';
 
 interface Pedida {
@@ -94,7 +94,7 @@ describe('Chat', () => {
   it('vacío: tres ejemplos, el aviso y el cuadro con etiqueta', async () => {
     const { uno, todos, texto, cuadro } = await montar();
     expect(todos('.sug button')).toHaveLength(3);
-    expect(texto()).toContain('Tu pregunta se envía a NVIDIA. No escribas datos personales.');
+    expect(texto()).toContain('si la reconozco como de historia, se queda en este ordenador');
     expect(uno('label').getAttribute('for')).toBe(cuadro().id);
     expect(cuadro().maxLength).toBe(300);
   });
@@ -366,5 +366,31 @@ describe('Chat', () => {
     expect(t.uno('.el > p').textContent).toContain(trampa);
     expect(t.uno('dd').textContent).toBe(trampa);
     expect(t.todos('.el .ir')).toHaveLength(0);
+  });
+
+  it('los textos enseñan el trozo, el artículo y la licencia, sin temporada', async () => {
+    const t = await montar();
+    const leida = consulta({
+      herramienta: 'textos',
+      parametros: { equipo: 'oviedo' },
+      titulo: 'Wikipedia · Ejemplo Azul',
+      temporada: null,
+      datos: [{ etiqueta: 'Historia', valor: 'El club se fundó en 1897.' }],
+      enlace: null,
+      articulo: { titulo: 'Ejemplo Azul', url: 'https://es.wikipedia.org/w/x', licencia: 'CC BY-SA 4.0' },
+    });
+    await t.preguntar('¿Cuándo se fundó?');
+    await t.llega(evento('fuentes', { consultas: [leida] }), fin({ resultado: 'solo-datos' }));
+    expect(t.texto()).toContain(SOLO_TEXTOS);
+    expect(t.uno('blockquote').textContent).toContain('El club se fundó en 1897.');
+    expect(t.uno('.temporada a').getAttribute('href')).toBe('https://es.wikipedia.org/w/x');
+    expect(t.texto()).toContain('CC BY-SA 4.0');
+    expect(t.texto()).not.toContain('Temporada');
+    expect(t.todos('.el .ir')).toHaveLength(0);
+    // Lo que se manda después: la herramienta y el equipo, nunca el texto.
+    await t.preguntar('¿Y su estadio?');
+    expect(pedidas.at(-1)!.cuerpo.historial[0].consultas).toEqual([
+      { herramienta: 'textos', parametros: { equipo: 'oviedo' } },
+    ]);
   });
 });

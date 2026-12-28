@@ -208,7 +208,8 @@ export interface ChatLlamada {
     | 'goleadores'
     | 'partidos_equipo'
     | 'ficha_partido'
-    | 'comparar';
+    | 'comparar'
+    | 'textos';
   parametros: Record<string, string>;
 }
 
@@ -219,7 +220,7 @@ export interface ChatPeticion {
 }
 
 export interface ChatOrigen {
-  fuente: 'football-data.co.uk' | 'TheSportsDB' | 'Highlightly';
+  fuente: 'football-data.co.uk' | 'TheSportsDB' | 'Highlightly' | 'Wikipedia';
   datosHasta: string | null;
   ultimaComprobacion: string | null;
   antiguo: boolean;
@@ -228,11 +229,14 @@ export interface ChatOrigen {
 
 export interface ChatConsulta extends ChatLlamada {
   titulo: string;
-  temporada: string;
+  /** null en los textos, igual que el enlace. */
+  temporada: string | null;
   abierta: boolean;
   datos: { etiqueta: string; valor: string }[];
   origenes: ChatOrigen[];
-  enlace: { texto: string; ruta: string };
+  enlace: { texto: string; ruta: string } | null;
+  /** Solo en los textos: la versión exacta que se cita. */
+  articulo: { titulo: string; url: string; licencia: string } | null;
 }
 
 export interface ChatFin {

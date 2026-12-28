@@ -5,6 +5,7 @@ import { EventoFlujo, leerFlujo } from './flujo';
 export const SIN_CLAVE =
   'El chat no está configurado: falta la clave de NVIDIA. El resto de la web funciona igual.';
 export const SOLO_DATOS = 'No he podido redactar la respuesta. Estos son los datos:';
+export const SOLO_TEXTOS = 'No he podido redactar la respuesta. Esto es lo más parecido que he leído:';
 export const CORTADA = 'La respuesta se ha cortado aquí. Los datos completos están debajo.';
 
 export interface Turno {
@@ -25,11 +26,11 @@ export interface Turno {
 function enVozAlta(t: Turno): string {
   const soloDatos = t.fin?.resultado === 'solo-datos';
   const consultas = t.consultas.flatMap((c) => [
-    `He consultado: ${c.titulo}.`,
+    `${c.articulo ? 'He leído' : 'He consultado'}: ${c.titulo}.`,
     ...(c.abierta || soloDatos ? c.datos.map((d) => `${d.etiqueta}: ${d.valor}.`) : []),
   ]);
   return [
-    soloDatos ? SOLO_DATOS : t.frases.join(' '),
+    soloDatos ? (t.consultas[0]?.articulo ? SOLO_TEXTOS : SOLO_DATOS) : t.frases.join(' '),
     t.fin?.resultado === 'cortada' ? CORTADA : '',
     t.error?.mensaje ?? '',
     t.fin?.opciones.length ? `Opciones: ${t.fin.opciones.join(', ')}.` : '',

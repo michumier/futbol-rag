@@ -487,12 +487,12 @@ describe('App', () => {
     const { router, uno, todos, contestar } = await abrir('/oviedo');
     const ejemplos = () => todos('.sug button').map((b) => b.textContent);
     expect(uno('.fin h2').textContent).toBe('Lo siguiente');
-    expect(ejemplos()).toContain('¿Cómo va comparado con el Madrid?');
+    expect(ejemplos()).toContain('¿Por qué casi desaparece el Oviedo en 2003?');
     expect(uno('.flota')).not.toBeNull();
 
     await router.navigateByUrl('/real-madrid');
     await contestar();
-    expect(ejemplos()).toContain('¿Cómo va comparado con el Oviedo?');
+    expect(ejemplos()).toContain('¿Cuándo se inauguró el Bernabéu?');
 
     for (const url of ['/liga/segunda', '/comparador']) {
       await router.navigateByUrl(url);

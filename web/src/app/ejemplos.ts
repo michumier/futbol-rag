@@ -208,6 +208,7 @@ export const consulta = (cambios: Partial<ChatConsulta> = {}): ChatConsulta => (
     },
   ],
   enlace: { texto: 'Página del Ejemplo Azul', ruta: '/oviedo' },
+  articulo: null,
   ...cambios,
 });
 

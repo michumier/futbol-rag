@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink, Router } from '@angular/router';
 import { EstadoApi } from './api';
-import { CORTADA, Conversacion, SIN_CLAVE, SOLO_DATOS, Turno } from './conversacion';
+import { CORTADA, Conversacion, SIN_CLAVE, SOLO_DATOS, SOLO_TEXTOS, Turno } from './conversacion';
 import { quieto } from './movimiento';
 import { Origen } from './origen';
 import { recursoVivo } from './recurso';
@@ -21,12 +21,12 @@ const EJEMPLOS: Record<string, string[]> = {
   oviedo: [
     '¿Cuántos goles lleva el Oviedo en casa?',
     '¿Quién marcó en el último partido?',
-    '¿Cómo va comparado con el Madrid?',
+    '¿Por qué casi desaparece el Oviedo en 2003?',
   ],
   'real-madrid': [
     '¿Cuántos goles lleva el Madrid en casa?',
     '¿Quién marcó en el último partido?',
-    '¿Cómo va comparado con el Oviedo?',
+    '¿Cuándo se inauguró el Bernabéu?',
   ],
 };
 /** En las páginas que no son de un equipo hay que nombrarlos. */
@@ -61,7 +61,7 @@ const EJEMPLOS_SIN_EQUIPO = [
             }
           }
           @if (t.fin?.resultado === 'solo-datos') {
-            <p>{{ soloDatos }}</p>
+            <p>{{ t.consultas[0]?.articulo ? soloTextos : soloDatos }}</p>
           } @else if (t.frases.length) {
             <p>{{ t.frases.join(' ') }}</p>
           }
@@ -76,24 +76,40 @@ const EJEMPLOS_SIN_EQUIPO = [
           }
           @for (c of t.consultas; track $index) {
             <details [open]="c.abierta || t.fin?.resultado === 'solo-datos'">
-              <summary>He consultado: {{ c.titulo }}</summary>
-              <p class="temporada">Temporada {{ c.temporada }}</p>
-              <dl>
+              <summary>{{ c.articulo ? 'He leído' : 'He consultado' }}: {{ c.titulo }}</summary>
+              @if (c.articulo; as a) {
                 @for (d of c.datos; track $index) {
-                  <div>
-                    <dt>{{ d.etiqueta }}</dt>
-                    <dd>{{ d.valor }}</dd>
-                  </div>
+                  <blockquote>
+                    <strong>{{ d.etiqueta }}</strong>
+                    {{ d.valor }}
+                  </blockquote>
                 }
-              </dl>
+                <p class="temporada">
+                  Texto de <a [href]="a.url" target="_blank" rel="noopener">«{{ a.titulo }}»</a>, de
+                  Wikipedia, con licencia
+                  <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">{{
+                    a.licencia
+                  }}</a>
+                </p>
+              } @else {
+                <p class="temporada">Temporada {{ c.temporada }}</p>
+                <dl>
+                  @for (d of c.datos; track $index) {
+                    <div>
+                      <dt>{{ d.etiqueta }}</dt>
+                      <dd>{{ d.valor }}</dd>
+                    </div>
+                  }
+                </dl>
+              }
             </details>
             @for (o of c.origenes; track $index) {
               <app-origen [origen]="o" />
             }
-            @if (interna(c.enlace.ruta)) {
-              <a class="ir" [routerLink]="c.enlace.ruta" [state]="estadoEnlace(c.enlace.ruta)"
-                >{{ c.enlace.texto }} →</a
-              >
+            @if (c.enlace; as e) {
+              @if (interna(e.ruta)) {
+                <a class="ir" [routerLink]="e.ruta" [state]="estadoEnlace(e.ruta)">{{ e.texto }} →</a>
+              }
             }
           }
           @if (t.fin?.resultado === 'aclarar' && t.fin?.opciones?.length && conClave()) {
@@ -127,7 +143,8 @@ const EJEMPLOS_SIN_EQUIPO = [
           <button type="button" (click)="boton()">{{ ocupada() ? 'Parar' : 'Preguntar' }}</button>
         </form>
         <p class="nota" id="aviso-nvidia">
-          Tu pregunta se envía a NVIDIA. No escribas datos personales.
+          Tu pregunta se envía a NVIDIA; si la reconozco como de historia, se queda en este
+          ordenador. No escribas datos personales.
         </p>
       </div>
       @if (!turnos().length) {
@@ -182,6 +199,7 @@ export class Chat {
 
   protected readonly sinClave = SIN_CLAVE;
   protected readonly soloDatos = SOLO_DATOS;
+  protected readonly soloTextos = SOLO_TEXTOS;
   protected readonly cortada = CORTADA;
 
   constructor() {

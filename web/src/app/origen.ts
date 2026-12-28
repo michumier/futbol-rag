@@ -6,6 +6,7 @@ const WEBS: Record<ChatOrigen['fuente'], string> = {
   'football-data.co.uk': 'https://www.football-data.co.uk/',
   TheSportsDB: 'https://www.thesportsdb.com/',
   Highlightly: 'https://highlightly.net/',
+  Wikipedia: 'https://es.wikipedia.org/',
 };
 
 /** Fuente, fechas y avisos de un bloque de datos (resultados, calendario o partido). */
